@@ -95,9 +95,10 @@ test("public session-analysis main preserves the bare help alias", async () => {
 
   assert.equal(result, 0);
   assert.equal(output, SESSION_ANALYSIS_HELP);
-  assert.match(output, /\|dsh>/u);
+  assert.match(output, /\|zcode>/u);
   assert.match(output, /--augment-home <dir>\s+Augment\/Auggie data root \(default: ~\/\.augment\)/u);
   assert.match(output, /--dsh-home <dir>\s+DeepSeek Harness data root \(default: ~\/\.dsh or \$DSH_HOME\)/u);
+  assert.match(output, /--zcode-home <dir>\s+ZCode data root \(default: ~\/\.zcode or \$ZCODE_STORAGE_DIR\)/u);
 });
 
 test("Claude, Cursor, and Qwen workspace slugs cover Unix and Windows layouts", () => {

@@ -2,6 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 
 import {
+  buildPluginLifecyclePlan,
+  inspectPluginLifecycle,
+  verifyPluginLifecycle,
+} from "../../scripts/plugin-lifecycle/index.mjs";
+import {
   resolvePlanTarget,
   resolveStatusTarget,
 } from "../../scripts/plugin-lifecycle/target-resolution.mjs";
@@ -41,9 +46,26 @@ test("status target resolution owns all-host, alias, surface, and home routing",
   );
   // Catalog hosts without a validated lifecycle contract stay unknown here
   // instead of borrowing another host's install route.
-  for (const host of ["kimi", "grok"]) {
+  for (const host of ["kimi", "grok", "zcode"]) {
     assert.throws(
       () => resolveStatusTarget({ host }),
+      rejectsWith("UNKNOWN_HOST", `Unknown host: ${host}`),
+    );
+  }
+});
+
+test("plugin status, plan, and verify close with UNKNOWN_HOST for adapter-only hosts", async () => {
+  for (const host of ["kimi", "grok", "zcode"]) {
+    await assert.rejects(
+      () => inspectPluginLifecycle({ host }),
+      rejectsWith("UNKNOWN_HOST", `Unknown host: ${host}`),
+    );
+    await assert.rejects(
+      () => buildPluginLifecyclePlan({ host, action: "install" }),
+      rejectsWith("UNKNOWN_HOST", `Unknown host: ${host}`),
+    );
+    await assert.rejects(
+      () => verifyPluginLifecycle({ host }),
       rejectsWith("UNKNOWN_HOST", `Unknown host: ${host}`),
     );
   }

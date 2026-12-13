@@ -166,10 +166,12 @@ test("evidence-bundle help advertises qualified hosts, cwd, and isolated home ov
   assert.match(EVIDENCE_BUNDLE_HELP, /workbuddy/u);
   assert.match(EVIDENCE_BUNDLE_HELP, /grok/u);
   assert.match(EVIDENCE_BUNDLE_HELP, /dsh/u);
+  assert.match(EVIDENCE_BUNDLE_HELP, /zcode/u);
   assert.match(EVIDENCE_BUNDLE_HELP, /--cwd <path>/u);
   assert.match(EVIDENCE_BUNDLE_HELP, /--workbuddy-home <dir>/u);
   assert.match(EVIDENCE_BUNDLE_HELP, /--grok-home <dir>/u);
   assert.match(EVIDENCE_BUNDLE_HELP, /--dsh-home <dir>/u);
+  assert.match(EVIDENCE_BUNDLE_HELP, /--zcode-home <dir>/u);
 });
 
 function topologyResolution(workspace = ".", status = "complete") {

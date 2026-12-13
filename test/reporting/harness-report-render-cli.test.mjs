@@ -1214,7 +1214,7 @@ test("portable HTML Session population stays consistent across generated artifac
 
     // When: every affected portable host routes the same reviewed input through
     // the public renderer.
-    for (const host of ["dsh", "codex", "grok", "kimi", "workbuddy"]) {
+    for (const host of ["dsh", "codex", "grok", "kimi", "workbuddy", "zcode"]) {
       const runDir = path.join(root, `run-${host}`);
       const result = runNode([
         renderPath,
@@ -1343,7 +1343,7 @@ test("render routes html output by host id and fails closed on unknown platforms
     const findingsPath = path.join(root, "input.findings.json");
     await writeJson(findingsPath, sampleFindings());
 
-    for (const platform of ["grok", "kimi", "workbuddy", "codex"]) {
+    for (const platform of ["grok", "kimi", "workbuddy", "codex", "zcode"]) {
       const routed = runNode(
         [renderPath, "--findings", findingsPath, "--mode", "html", "--platform", platform, "--target", root, "--json"],
         { cwd: root },
