@@ -782,7 +782,7 @@ function localMarkdownTarget(rawTarget, sourceRelative) {
 function markdownTargetCandidates(relativePath) {
   return path.posix.extname(relativePath)
     ? [relativePath]
-    : [relativePath, `${relativePath}.md`, `${relativePath}/README.md`];
+    : [relativePath, `${relativePath}.md`, `${relativePath}.mdx`, `${relativePath}/README.md`];
 }
 
 async function resolveMarkdownTarget(rawTarget, sourceRelative, candidateExists) {

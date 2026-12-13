@@ -3858,7 +3858,7 @@ test("task-loop findings accept a safe non-identical composition without redunda
     const findingsPath = path.join(root, "findings.json");
     const canvasDataPath = path.join(root, "canvas.json");
     await mkdir(path.dirname(sdkDeclarationsPath), { recursive: true });
-    await writeFile(sdkDeclarationsPath, 'export { AreaChart, BarChart, Button, Callout, Card, CardBody, CardHeader, CollapsibleSection, Dialog, Divider, Fluency, Grid, H1, H2, IconButton, ImprovementKataCard, LineChart, MetricsGrid, Progress, RiskHeatmap, Row, Stack, Table, Tag, Text, SendToChatButton, useCanvasAction } from "./core.js";\n');
+    await writeFile(sdkDeclarationsPath, 'export { BarChart, Button, Callout, Card, CardBody, CardHeader, CollapsibleCard, Divider, Fluency, Grid, H1, H2, IconButton, ImprovementKataCard, LineChart, MetricsGrid, Progress, RiskHeatmap, Row, Stack, Table, Tag, Text, SendToChatButton, useCanvasAction } from "./core.js";\n');
     const scaffold = renderBetterHarnessReportCanvas();
     const composed = scaffold.replace(
       '<Stack gap={24} style={taskLoopPageStyle}>',

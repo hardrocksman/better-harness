@@ -495,6 +495,16 @@ hooks 的实际执行结果、系统域 MCP 来源、桌面端 `v2` 设置、技
   用量（AC-8 语义），新增两个回归用例（套件现 23 个，全绿）。评审同时记录的
   “事件级时间过滤与 discovery 边界可能不一致”属共享管线边界语义，未在本切片改动；
   后续如需统一窗口语义应另立 spec。
+- 评审遗留增强完成：`dedupeEvents` 现在为无 `callID` 事件生成稳定回退键；
+  `tool_usage` 增强在行状态与 part 状态冲突时整行拒绝而非混合投影；
+  `origin=real_user` + 注入 `kind` 的优先级已用行为断言固定；
+  `pluginCacheRoot === null` 已加入 includeUserHome:false 隐私断言。
+- 提交后补验证：全量 `npm test` 基线 1821/6 失败；失败根因一是本机 Qoder SDK
+  移除 `AreaChart`/`CollapsibleSection`/`Dialog` 导出（模板迁移到
+  `LineChart`/`CollapsibleCard`，验证器与测试声明同步），二是 Antigravity Markdown
+  closure 不解析 `.mdx` 候选（ZCode 安装链接指向 `installation.mdx`，候选解析补
+  `.mdx`）。修复后 `npm test` 全量通过（见最终收尾记录），`npm run pack:verify`
+  通过（npm 751 entries / runtime zip 1012 entries）。
 - 与设计阶段口径的两处现实出入：设计阶段记录的接纳会话数为 9（3 interactive/
   6 subagent），实现时对账同快照为 14（5/9/0）——两次观测的库内容不同，实现以
   对账当刻快照为准；设计阶段样本里 `reasoningLevel` 的路径描述较宽，实现按

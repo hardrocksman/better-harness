@@ -1,17 +1,16 @@
 import {
-  AreaChart,
   Button,
   Callout,
   Card,
   CardBody,
   CardHeader,
-  CollapsibleSection,
-  Dialog,
+  CollapsibleCard,
   Divider,
   Fluency,
   Grid,
   H1,
   H2,
+  LineChart,
   MetricsGrid,
   Row,
   RiskHeatmap,
@@ -228,23 +227,22 @@ function TaskLoopPracticePaths({ paths }) {
         <Text key={`${path}-${index}`} size="sm" tone="tertiary" truncate>{path}</Text>
       ))}
       {remaining.length ? (
-        <CollapsibleSection
-          size="sm"
-          defaultOpen={false}
-          title={(
-            <Text size="sm" weight="semibold">
-              {taskLoopCopy(`View ${remaining.length} more locations`, `查看其余 ${remaining.length} 个位置`)}
-            </Text>
-          )}
-          bodyStyle={{ padding: "4px 0 0 16px" }}
-          headerStyle={{ borderBottom: "none", minHeight: 24 }}
-        >
-          <Stack gap={4} style={{ maxHeight: 240, overflowY: "auto", paddingRight: 4 }}>
-            {remaining.map((path, index) => (
-              <Text key={`${path}-${index}`} size="sm" tone="tertiary" style={{ overflowWrap: "anywhere" }}>{path}</Text>
-            ))}
-          </Stack>
-        </CollapsibleSection>
+        <CollapsibleCard defaultOpen={false} variant="borderless" size="sm">
+          <CardHeader
+            title={(
+              <Text size="sm" weight="semibold">
+                {taskLoopCopy(`View ${remaining.length} more locations`, `查看其余 ${remaining.length} 个位置`)}
+              </Text>
+            )}
+          />
+          <CardBody>
+            <Stack gap={4} style={{ maxHeight: 240, overflowY: "auto", paddingRight: 4 }}>
+              {remaining.map((path, index) => (
+                <Text key={`${path}-${index}`} size="sm" tone="tertiary" style={{ overflowWrap: "anywhere" }}>{path}</Text>
+              ))}
+            </Stack>
+          </CardBody>
+        </CollapsibleCard>
       ) : null}
     </Stack>
   );
@@ -851,23 +849,22 @@ function practiceSourceDetail(row) {
     ? { maxHeight: 220, overflowY: "auto", paddingRight: 4 }
     : { paddingRight: 4 };
   return (
-    <CollapsibleSection
-      size="sm"
-      defaultOpen={false}
-      title={(
-        <Text size="sm" weight="semibold">
-          {taskLoopCopy(`View ${remaining.length} more locations`, `查看其余 ${remaining.length} 个位置`)}
-        </Text>
-      )}
-      bodyStyle={{ padding: "6px 0 2px 16px" }}
-      headerStyle={{ borderBottom: "none", minHeight: 24 }}
-    >
-      <Stack gap={4} style={pathListStyle}>
-        {remaining.map((path, index) => (
-          <Text key={`${path}-${index}`} size="sm" tone="tertiary" style={{ overflowWrap: "anywhere" }}>{path}</Text>
-        ))}
-      </Stack>
-    </CollapsibleSection>
+    <CollapsibleCard defaultOpen={false} variant="borderless" size="sm">
+      <CardHeader
+        title={(
+          <Text size="sm" weight="semibold">
+            {taskLoopCopy(`View ${remaining.length} more locations`, `查看其余 ${remaining.length} 个位置`)}
+          </Text>
+        )}
+      />
+      <CardBody>
+        <Stack gap={4} style={pathListStyle}>
+          {remaining.map((path, index) => (
+            <Text key={`${path}-${index}`} size="sm" tone="tertiary" style={{ overflowWrap: "anywhere" }}>{path}</Text>
+          ))}
+        </Stack>
+      </CardBody>
+    </CollapsibleCard>
   );
 }
 
@@ -1148,46 +1145,45 @@ function TaskLoopLongSessionReview({ usage }) {
                   </Button>
                 ) : null}
               </Stack>
-              <CollapsibleSection
-                size="sm"
-                defaultOpen={false}
-                title={<Text size="sm" weight="semibold">{taskLoopCopy("Tool-call chart", "工具调用图表")}</Text>}
-                headerStyle={{ minHeight: 44 }}
-                bodyStyle={{ padding: "8px 0 2px" }}
-              >
-                <Stack gap={6}>
-                  <Stack gap={0} style={{ display: "block", maxWidth: "100%", overflowX: "auto", paddingBottom: 8 }}>
-                    <Stack gap={0} style={{ display: "block", minWidth: chartMinWidth }}>
-                      <TaskLoopSwimlaneBubbleChart
-                        lanes={chartLanes}
-                        data={chartData}
-                        xMin={1}
-                        xMax={chartMax}
-                        xTickEvery={chartTickEvery}
-                        xAxisLabel={taskLoopCopy("Tool-call step", "工具调用序号")}
-                        xValueFormatter={(value) => formatUsageNumber(value)}
-                        valueLabel={taskLoopCopy("Observed latency", "观测延迟")}
-                        valueFormatter={formatToolCallLatency}
-                        laneHeight={30}
-                        minBubbleRadius={4}
-                        maxBubbleRadius={10}
-                        emptyLabel={taskLoopCopy("No tool calls observed for this session", "该会话未观察到工具调用")}
-                        ariaLabel={taskLoopCopy(
-                          `${sample.alias} tool calls by tool, sequence, and observed latency`,
-                          `${sample.alias} 按工具、调用序号和观测延迟展示的工具调用`,
-                        )}
-                        style={{ overflow: "visible" }}
-                      />
+              <CollapsibleCard defaultOpen={false} size="sm">
+                <CardHeader
+                  title={<Text size="sm" weight="semibold">{taskLoopCopy("Tool-call chart", "工具调用图表")}</Text>}
+                />
+                <CardBody>
+                  <Stack gap={6}>
+                    <Stack gap={0} style={{ display: "block", maxWidth: "100%", overflowX: "auto", paddingBottom: 8 }}>
+                      <Stack gap={0} style={{ display: "block", minWidth: chartMinWidth }}>
+                        <TaskLoopSwimlaneBubbleChart
+                          lanes={chartLanes}
+                          data={chartData}
+                          xMin={1}
+                          xMax={chartMax}
+                          xTickEvery={chartTickEvery}
+                          xAxisLabel={taskLoopCopy("Tool-call step", "工具调用序号")}
+                          xValueFormatter={(value) => formatUsageNumber(value)}
+                          valueLabel={taskLoopCopy("Observed latency", "观测延迟")}
+                          valueFormatter={formatToolCallLatency}
+                          laneHeight={30}
+                          minBubbleRadius={4}
+                          maxBubbleRadius={10}
+                          emptyLabel={taskLoopCopy("No tool calls observed for this session", "该会话未观察到工具调用")}
+                          ariaLabel={taskLoopCopy(
+                            `${sample.alias} tool calls by tool, sequence, and observed latency`,
+                            `${sample.alias} 按工具、调用序号和观测延迟展示的工具调用`,
+                          )}
+                          style={{ overflow: "visible" }}
+                        />
+                      </Stack>
                     </Stack>
+                    <Text size="sm" tone="tertiary">
+                      {taskLoopCopy(
+                        `Observed latency for ${formatUsageNumber(observedDurationCount)} of ${formatUsageNumber(shownCalls)} shown calls; bubble area scales with observed latency.`,
+                        `已观察到 ${formatUsageNumber(observedDurationCount)} / ${formatUsageNumber(shownCalls)} 个调用的延迟；气泡面积随观测延迟变化。`,
+                      )}
+                    </Text>
                   </Stack>
-                  <Text size="sm" tone="tertiary">
-                    {taskLoopCopy(
-                      `Observed latency for ${formatUsageNumber(observedDurationCount)} of ${formatUsageNumber(shownCalls)} shown calls; bubble area scales with observed latency.`,
-                      `已观察到 ${formatUsageNumber(observedDurationCount)} / ${formatUsageNumber(shownCalls)} 个调用的延迟；气泡面积随观测延迟变化。`,
-                    )}
-                  </Text>
-                </Stack>
-              </CollapsibleSection>
+                </CardBody>
+              </CollapsibleCard>
             </Stack>
           );
         })}
@@ -1326,7 +1322,7 @@ function TaskLoopUsageTrend({ title, totalLabel, leaderDescription, series, cate
               )}
             </Text>
           </Stack>
-          <AreaChart categories={categories} series={series} height={190} showYAxis legendPosition="bottom" />
+          <LineChart categories={categories} series={series} height={190} fill legendPosition="bottom" />
           {leader ? (
             <Stack gap={2}>
               <Text weight="semibold">{usageSeriesLabel(leader.name)} · {formatUsageNumber(leader.total)} {totalLabel}</Text>
@@ -1424,23 +1420,22 @@ function taskLoopSessionInsightColumns() {
 function taskLoopSessionInsightDetail(row) {
   const evidenceRefs = list(row?.evidenceRefs);
   return (
-    <CollapsibleSection
-      size="sm"
-      defaultOpen={false}
-      title={<Text size="sm" weight="semibold">{taskLoopCopy("View raw observation metadata", "查看原始观察元数据")}</Text>}
-      bodyStyle={{ padding: "6px 0 2px 16px" }}
-      headerStyle={{ borderBottom: "none", minHeight: 24 }}
-    >
-      <Stack gap={7}>
-        <Text size="sm" tone="tertiary">
-          {taskLoopCopy("Insight ID", "洞察 ID")}: {row.id} · {taskLoopCopy("Status", "状态")}: {row.status ?? "—"} · {taskLoopCopy("Kind", "类型")}: {row.kind ?? "—"} · {taskLoopCopy("Model", "模型版本")}: {row.modelVersion ?? "—"}
-        </Text>
-        {list(row.labels).length ? (
-          <Row gap={5} wrap>{row.labels.map((label) => <Tag key={label} size="sm" tone="neutral">{label}</Tag>)}</Row>
-        ) : null}
-        {evidenceRefs.length ? <EvidenceReferenceList items={evidenceRefs} /> : <Text size="sm" tone="tertiary">{taskLoopCopy("No raw evidence references recorded.", "未记录原始证据引用。")}</Text>}
-      </Stack>
-    </CollapsibleSection>
+    <CollapsibleCard defaultOpen={false} variant="borderless" size="sm">
+      <CardHeader
+        title={<Text size="sm" weight="semibold">{taskLoopCopy("View raw observation metadata", "查看原始观察元数据")}</Text>}
+      />
+      <CardBody>
+        <Stack gap={7}>
+          <Text size="sm" tone="tertiary">
+            {taskLoopCopy("Insight ID", "洞察 ID")}: {row.id} · {taskLoopCopy("Status", "状态")}: {row.status ?? "—"} · {taskLoopCopy("Kind", "类型")}: {row.kind ?? "—"} · {taskLoopCopy("Model", "模型版本")}: {row.modelVersion ?? "—"}
+          </Text>
+          {list(row.labels).length ? (
+            <Row gap={5} wrap>{row.labels.map((label) => <Tag key={label} size="sm" tone="neutral">{label}</Tag>)}</Row>
+          ) : null}
+          {evidenceRefs.length ? <EvidenceReferenceList items={evidenceRefs} /> : <Text size="sm" tone="tertiary">{taskLoopCopy("No raw evidence references recorded.", "未记录原始证据引用。")}</Text>}
+        </Stack>
+      </CardBody>
+    </CollapsibleCard>
   );
 }
 
@@ -1461,32 +1456,32 @@ function taskLoopRepresentativeSessionInsights(entries) {
 
 function TaskLoopSessionInsightsDialog({ entries }) {
   return (
-    <Dialog
-      trigger={(
-        <Button variant="ghost">
-          {taskLoopCopy(`View all ${entries.length}`, `查看全部 ${entries.length} 条`)}
-        </Button>
-      )}
-      title={taskLoopCopy("All session observations", "全部会话观察")}
-      closeLabel={taskLoopCopy("Close", "关闭")}
-      maxWidth={1040}
-    >
-      <Stack gap={10}>
-        <Text size="sm" tone="secondary" style={taskLoopReaderCopyStyle}>
-          {taskLoopCopy(
-            "These are candidate observations projected from session evidence. Read them as investigation leads, not confirmed user intent or outcome claims.",
-            "这些是从会话证据投影出的候选观察，用于指引后续调查，不等同于已确认的用户意图或结果结论。",
-          )}
-        </Text>
-        <Table
-          columns={taskLoopSessionInsightColumns()}
-          rows={entries}
-          rowKey={(row) => row.id}
-          density="compact"
-          renderDetail={taskLoopSessionInsightDetail}
-        />
-      </Stack>
-    </Dialog>
+    <CollapsibleCard defaultOpen={false} size="sm">
+      <CardHeader
+        title={(
+          <Button variant="ghost">
+            {taskLoopCopy(`View all ${entries.length}`, `查看全部 ${entries.length} 条`)}
+          </Button>
+        )}
+      />
+      <CardBody>
+        <Stack gap={10}>
+          <Text size="sm" tone="secondary" style={taskLoopReaderCopyStyle}>
+            {taskLoopCopy(
+              "These are candidate observations projected from session evidence. Read them as investigation leads, not confirmed user intent or outcome claims.",
+              "这些是从会话证据投影出的候选观察，用于指引后续调查，不等同于已确认的用户意图或结果结论。",
+            )}
+          </Text>
+          <Table
+            columns={taskLoopSessionInsightColumns()}
+            rows={entries}
+            rowKey={(row) => row.id}
+            density="compact"
+            renderDetail={taskLoopSessionInsightDetail}
+          />
+        </Stack>
+      </CardBody>
+    </CollapsibleCard>
   );
 }
 
@@ -1555,48 +1550,47 @@ function TaskLoopFindingDialog({ row }) {
   const expectedOutput = list(row.expectedOutput).filter((item) => textValue(item));
   const dimensionRefs = list(row.dimensionRefs);
   return (
-    <Dialog
-      trigger={(
-        <Button variant="ghost">{taskLoopCopy("View details", "查看详情")}</Button>
-      )}
-      title={row.title ?? row.id}
-      closeLabel={taskLoopCopy("Close", "关闭")}
-      maxWidth={880}
-      footer={(
-        <Row justify="space-between" align="center" wrap gap={10}>
-          <SendToChatButton variant="secondary" text={row.aiFixPrompt} options={{ submit: false }} disabled={!row.aiFixPrompt}>
-            {taskLoopCopy("Plan AI Fix", "规划 AI 修复")}
-          </SendToChatButton>
-        </Row>
-      )}
-    >
-      <Stack gap={16}>
-        <Row gap={6} align="center" wrap>
-          <Tag size="sm" tone={severityTone(row.severity)}>{severityLabel(row.severity)}</Tag>
-          {dimensionRefs.map((dimensionRef) => (
-            <Tag key={dimensionRef} size="sm" tone="neutral">{taskLoopDimensionLabel(dimensionRef)}</Tag>
-          ))}
-        </Row>
-        <Stack gap={6} style={taskLoopReaderCopyStyle}>
-          <Text size="sm" weight="semibold" tone="tertiary">{taskLoopCopy("Cause", "原因")}</Text>
-          <Text size="sm" tone="secondary" style={{ lineHeight: 1.6 }}>
-            {textValue(row.reason) || taskLoopCopy("No cause was recorded.", "未记录原因。")}
-          </Text>
+    <CollapsibleCard defaultOpen={false} size="sm">
+      <CardHeader
+        title={(
+          <Row gap={8} align="center" wrap>
+            <Button variant="ghost">{taskLoopCopy("View details", "查看详情")}</Button>
+            <Text weight="semibold">{row.title ?? row.id}</Text>
+            <SendToChatButton variant="secondary" text={row.aiFixPrompt} options={{ submit: false }} disabled={!row.aiFixPrompt}>
+              {taskLoopCopy("Plan AI Fix", "规划 AI 修复")}
+            </SendToChatButton>
+          </Row>
+        )}
+      />
+      <CardBody>
+        <Stack gap={16}>
+          <Row gap={6} align="center" wrap>
+            <Tag size="sm" tone={severityTone(row.severity)}>{severityLabel(row.severity)}</Tag>
+            {dimensionRefs.map((dimensionRef) => (
+              <Tag key={dimensionRef} size="sm" tone="neutral">{taskLoopDimensionLabel(dimensionRef)}</Tag>
+            ))}
+          </Row>
+          <Stack gap={6} style={taskLoopReaderCopyStyle}>
+            <Text size="sm" weight="semibold" tone="tertiary">{taskLoopCopy("Cause", "原因")}</Text>
+            <Text size="sm" tone="secondary" style={{ lineHeight: 1.6 }}>
+              {textValue(row.reason) || taskLoopCopy("No cause was recorded.", "未记录原因。")}
+            </Text>
+          </Stack>
+          <Divider style={{ margin: "2px 0" }} />
+          <Stack gap={8} style={taskLoopReaderCopyStyle}>
+            <Text size="sm" weight="semibold" tone="tertiary">{taskLoopCopy("Expected Output", "预期结果")}</Text>
+            {expectedOutput.length ? expectedOutput.map((output, index) => (
+              <Row key={`${row.id}-dialog-output-${index}`} gap={8} align="start">
+                <Tag size="sm" tone="neutral">{index + 1}</Tag>
+                <Text size="sm" tone="secondary" style={{ lineHeight: 1.6 }}>{output}</Text>
+              </Row>
+            )) : (
+              <Text size="sm" tone="tertiary">{taskLoopCopy("No expected output was recorded.", "未记录预期结果。")}</Text>
+            )}
+          </Stack>
         </Stack>
-        <Divider style={{ margin: "2px 0" }} />
-        <Stack gap={8} style={taskLoopReaderCopyStyle}>
-          <Text size="sm" weight="semibold" tone="tertiary">{taskLoopCopy("Expected Output", "预期结果")}</Text>
-          {expectedOutput.length ? expectedOutput.map((output, index) => (
-            <Row key={`${row.id}-dialog-output-${index}`} gap={8} align="start">
-              <Tag size="sm" tone="neutral">{index + 1}</Tag>
-              <Text size="sm" tone="secondary" style={{ lineHeight: 1.6 }}>{output}</Text>
-            </Row>
-          )) : (
-            <Text size="sm" tone="tertiary">{taskLoopCopy("No expected output was recorded.", "未记录预期结果。")}</Text>
-          )}
-        </Stack>
-      </Stack>
-    </Dialog>
+      </CardBody>
+    </CollapsibleCard>
   );
 }
 
@@ -1678,60 +1672,65 @@ function TaskLoopSuggestionDialog({ row }) {
   const prerequisites = list(row.prerequisites).map(textValue).filter(Boolean);
   const blockedBy = list(row.blockedBy).map(textValue).filter(Boolean);
   return (
-    <Dialog
-      trigger={<Button variant="ghost">{taskLoopCopy("Review suggestion", "查看建议")}</Button>}
-      title={row.title ?? row.id}
-      closeLabel={taskLoopCopy("Close", "关闭")}
-      maxWidth={760}
-    >
-      <Stack gap={16}>
-        <Row gap={6} align="center" wrap>
-          <Tag size="sm" tone="info">{taskLoopSuggestionKindLabel(row.kind)}</Tag>
-          <Tag size="sm" tone={confidenceTone(row.confidence)}>{confidenceLabel(row.confidence)}</Tag>
-        </Row>
-        <Stack gap={6} style={taskLoopReaderCopyStyle}>
-          <Text size="sm" weight="semibold" tone="tertiary">{taskLoopCopy("Why this is worth trying", "为什么值得尝试")}</Text>
-          <Text size="sm" tone="secondary" style={{ lineHeight: 1.6 }}>{row.reason}</Text>
+    <CollapsibleCard defaultOpen={false} size="sm">
+      <CardHeader
+        title={(
+          <Row gap={8} align="center" wrap>
+            <Button variant="ghost">{taskLoopCopy("Review suggestion", "查看建议")}</Button>
+            <Text weight="semibold">{row.title ?? row.id}</Text>
+          </Row>
+        )}
+      />
+      <CardBody>
+        <Stack gap={16}>
+          <Row gap={6} align="center" wrap>
+            <Tag size="sm" tone="info">{taskLoopSuggestionKindLabel(row.kind)}</Tag>
+            <Tag size="sm" tone={confidenceTone(row.confidence)}>{confidenceLabel(row.confidence)}</Tag>
+          </Row>
+          <Stack gap={6} style={taskLoopReaderCopyStyle}>
+            <Text size="sm" weight="semibold" tone="tertiary">{taskLoopCopy("Why this is worth trying", "为什么值得尝试")}</Text>
+            <Text size="sm" tone="secondary" style={{ lineHeight: 1.6 }}>{row.reason}</Text>
+          </Stack>
+          <Divider style={{ margin: "2px 0" }} />
+          <Grid columns={2} minColumnWidth={240} gap={12}>
+            <Stack gap={5}>
+              <Text size="sm" weight="semibold" tone="tertiary">{taskLoopCopy("Owner", "负责人")}</Text>
+              <Text size="sm" tone="secondary">{row.owner}</Text>
+            </Stack>
+            <Stack gap={5}>
+              <Text size="sm" weight="semibold" tone="tertiary">{taskLoopCopy("Validation", "验证")}</Text>
+              <Text size="sm" tone="secondary">{row.validation}</Text>
+            </Stack>
+          </Grid>
+          <Stack gap={5} style={taskLoopReaderCopyStyle}>
+            <Text size="sm" weight="semibold" tone="tertiary">{taskLoopCopy("Next step", "下一步")}</Text>
+            <Text size="sm" tone="secondary" style={{ lineHeight: 1.6 }}>{row.nextStep}</Text>
+          </Stack>
+          {prerequisites.length ? (
+            <Stack gap={6}>
+              <Text size="sm" weight="semibold" tone="tertiary">{taskLoopCopy("Prerequisites", "前置条件")}</Text>
+              {prerequisites.map((item, index) => (
+                <Row key={`${row.id}-prerequisite-${index}`} gap={8} align="start">
+                  <Tag size="sm" tone="neutral">{index + 1}</Tag>
+                  <Text size="sm" tone="secondary">{item}</Text>
+                </Row>
+              ))}
+            </Stack>
+          ) : null}
+          {blockedBy.length ? (
+            <Stack gap={6}>
+              <Text size="sm" weight="semibold" tone="tertiary">{taskLoopCopy("Blocked by", "阻塞项")}</Text>
+              {blockedBy.map((item, index) => (
+                <Row key={`${row.id}-blocker-${index}`} gap={8} align="start">
+                  <Tag size="sm" tone="warning">{index + 1}</Tag>
+                  <Text size="sm" tone="secondary">{item}</Text>
+                </Row>
+              ))}
+            </Stack>
+          ) : null}
         </Stack>
-        <Divider style={{ margin: "2px 0" }} />
-        <Grid columns={2} minColumnWidth={240} gap={12}>
-          <Stack gap={5}>
-            <Text size="sm" weight="semibold" tone="tertiary">{taskLoopCopy("Owner", "负责人")}</Text>
-            <Text size="sm" tone="secondary">{row.owner}</Text>
-          </Stack>
-          <Stack gap={5}>
-            <Text size="sm" weight="semibold" tone="tertiary">{taskLoopCopy("Validation", "验证")}</Text>
-            <Text size="sm" tone="secondary">{row.validation}</Text>
-          </Stack>
-        </Grid>
-        <Stack gap={5} style={taskLoopReaderCopyStyle}>
-          <Text size="sm" weight="semibold" tone="tertiary">{taskLoopCopy("Next step", "下一步")}</Text>
-          <Text size="sm" tone="secondary" style={{ lineHeight: 1.6 }}>{row.nextStep}</Text>
-        </Stack>
-        {prerequisites.length ? (
-          <Stack gap={6}>
-            <Text size="sm" weight="semibold" tone="tertiary">{taskLoopCopy("Prerequisites", "前置条件")}</Text>
-            {prerequisites.map((item, index) => (
-              <Row key={`${row.id}-prerequisite-${index}`} gap={8} align="start">
-                <Tag size="sm" tone="neutral">{index + 1}</Tag>
-                <Text size="sm" tone="secondary">{item}</Text>
-              </Row>
-            ))}
-          </Stack>
-        ) : null}
-        {blockedBy.length ? (
-          <Stack gap={6}>
-            <Text size="sm" weight="semibold" tone="tertiary">{taskLoopCopy("Blocked by", "阻塞项")}</Text>
-            {blockedBy.map((item, index) => (
-              <Row key={`${row.id}-blocker-${index}`} gap={8} align="start">
-                <Tag size="sm" tone="warning">{index + 1}</Tag>
-                <Text size="sm" tone="secondary">{item}</Text>
-              </Row>
-            ))}
-          </Stack>
-        ) : null}
-      </Stack>
-    </Dialog>
+      </CardBody>
+    </CollapsibleCard>
   );
 }
 
@@ -1968,30 +1967,29 @@ function TaskLoopEvidenceBoundary({ usage }) {
         </>
       ) : null}
       <Divider style={{ margin: "2px 0" }} />
-      <CollapsibleSection
-        size="sm"
-        defaultOpen={false}
-        title={(
-          <Row gap={12} align="center" wrap>
-            <Text weight="semibold">{taskLoopCopy("View measurement and model details", "查看计量与模型明细")}</Text>
-            <Text size="sm" tone="secondary">
-              {taskLoopCopy("Response accounting, model detail, and sampling method", "响应计量、模型明细与抽样方法")}
-            </Text>
-          </Row>
-        )}
-        trailing={<Text size="sm" tone="secondary">{taskLoopMeasurementModelLabel(usage, modelUsage)}</Text>}
-        bodyStyle={{ padding: "12px 0 2px 16px" }}
-        headerStyle={{ minHeight: 44 }}
-      >
-        <TaskLoopEvidenceDetails
-          usage={usage}
-          boundary={boundary}
-          manifest={manifest}
-          selection={selection}
-          learning={learning}
-          coverage={coverage}
+      <CollapsibleCard defaultOpen={false} size="sm">
+        <CardHeader
+          title={(
+            <Row gap={12} align="center" wrap>
+              <Text weight="semibold">{taskLoopCopy("View measurement and model details", "查看计量与模型明细")}</Text>
+              <Text size="sm" tone="secondary">
+                {taskLoopCopy("Response accounting, model detail, and sampling method", "响应计量、模型明细与抽样方法")}
+              </Text>
+            </Row>
+          )}
+          trailing={<Text size="sm" tone="secondary">{taskLoopMeasurementModelLabel(usage, modelUsage)}</Text>}
         />
-      </CollapsibleSection>
+        <CardBody>
+          <TaskLoopEvidenceDetails
+            usage={usage}
+            boundary={boundary}
+            manifest={manifest}
+            selection={selection}
+            learning={learning}
+            coverage={coverage}
+          />
+        </CardBody>
+      </CollapsibleCard>
     </Stack>
   );
 }

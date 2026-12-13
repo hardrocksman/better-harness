@@ -151,7 +151,7 @@ function evaluateTaskLoopCanvasQuality(text) {
     || !/<circle/.test(text)
     || !/Math\.sqrt/.test(text)
     || !/aria-label=\{ariaLabel\}/.test(text)
-    || !/<CollapsibleSection/.test(longSessionReviewBody)
+    || !/<CollapsibleCard/.test(longSessionReviewBody)
     || !/defaultOpen=\{false\}/.test(longSessionReviewBody)
     || !/title=\{<Text size="sm" weight="semibold">\{taskLoopCopy\("Tool-call chart", "工具调用图表"\)\}<\/Text>\}/.test(longSessionReviewBody)
     || !/<TaskLoopSwimlaneBubbleChart/.test(longSessionReviewBody)
@@ -274,7 +274,7 @@ function evaluateTaskLoopCanvasQuality(text) {
   if (!sessionInsightColumnsBody
     || /key: "status"/.test(sessionInsightColumnsBody)
     || !/Status/.test(sessionInsightDetailBody)
-    || !/<Dialog\b/.test(sessionInsightsDialogBody)
+    || !/<CollapsibleCard\b/.test(sessionInsightsDialogBody)
     || !/density="compact"/.test(sessionInsightsDialogBody)
     || !/View all/.test(sessionInsightsDialogBody)
     || !/representativeEntries/.test(sessionInsightsBody)
@@ -333,25 +333,23 @@ function evaluateTaskLoopCanvasQuality(text) {
     errors.push("task-loop Finding Cards must show a bounded cause preview with Plan AI Fix left and popup detail right");
   }
   if (!findingDialogBody
-    || !/<Dialog\b/.test(findingDialogBody)
-    || !/trigger=\{\([\s\S]*<Button variant="ghost">[\s\S]*View details/.test(findingDialogBody)
-    || !/title=\{row\.title \?\? row\.id\}/.test(findingDialogBody)
-    || !/closeLabel=\{taskLoopCopy\("Close", "关闭"\)\}/.test(findingDialogBody)
-    || !/maxWidth=\{880\}/.test(findingDialogBody)
+    || !/<CollapsibleCard\b/.test(findingDialogBody)
+    || !/<Button variant="ghost">[\s\S]*View details/.test(findingDialogBody)
+    || !/row\.title \?\? row\.id/.test(findingDialogBody)
+    || !/Plan AI Fix/.test(findingDialogBody)
     || !/Cause/.test(findingDialogBody)
     || !/row\.reason/.test(findingDialogBody)
     || !/Expected Output/.test(findingDialogBody)
     || !/expectedOutput\.map/.test(findingDialogBody)
-    || !/footer=\{\([\s\S]*Plan AI Fix/.test(findingDialogBody)
     || /<dialog\b|\bdocument\b|showModal|taskLoopFindingBackdropClick/.test(text)
     || />\s*\{row\.aiFixPrompt\}\s*</.test(findingDialogBody)) {
-    errors.push("task-loop Finding Detail must use the Canvas SDK Dialog without local DOM ownership or printed AI Fix instructions");
+    errors.push("task-loop Finding Detail must use the SDK CollapsibleCard without local DOM ownership or printed AI Fix instructions");
   }
   if (/TaskLoopPracticeDetailRows/.test(text)) {
     errors.push("task-loop practice sources must not render as a full-width divider list");
   }
-  if (!/TaskLoopUsageTrends/.test(text) || !/<AreaChart\b/.test(text) || /<LineChart\b/.test(text)) {
-    errors.push("task-loop Canvas must render optional model and Skill daily trends with SDK AreaChart visuals");
+  if (!/TaskLoopUsageTrends/.test(text) || !/<LineChart\b/.test(text)) {
+    errors.push("task-loop Canvas must render optional model and Skill daily trends with SDK LineChart visuals");
   }
   const usageTrendStart = text.indexOf("function TaskLoopUsageTrend");
   const usageTrendEnd = text.indexOf("function TaskLoopUsageTrends", usageTrendStart + 1);

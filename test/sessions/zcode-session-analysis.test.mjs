@@ -741,6 +741,23 @@ test("AC-5: one real user input plus four injected messages yields exactly one u
   assert.ok(events.some((event) => event.type === "metadata.background_notification"));
   assert.ok(events.some((event) => event.type === "metadata.compact_summary"));
 
+  // Contract: `semantics.origin` is authoritative. If a host record claims
+  // real_user with an injected kind, it still marks a real user turn.
+  const originConflict = analyzer.normalizeEvents({
+    message: {
+      sequence: 20,
+      time_created: epoch(5),
+      role: "user",
+      has_semantics: 1,
+      semantics_origin: "real_user",
+      semantics_kind: "system_reminder",
+    },
+    parts: [{ part_type: "text", text_length: 30 }],
+    sessionHasModelUsage: true,
+  }, sourceRef, {});
+  assert.equal(originConflict.length, 1);
+  assert.equal(originConflict[0].type, "user");
+
   const noText = analyzer.normalizeEvents({
     message: {
       sequence: 20,
@@ -799,9 +816,27 @@ test("AC-6: tool parts map terminal states without fabricating running results",
       ],
       toolUsage: [
         { id: "tu1", sessionId: "tools", toolCallId: "call-completed", durationMs: 100, readOnly: 1, approvalStatus: "auto-approved", retryCount: 0 },
-        { id: "tu2", sessionId: "tools", toolCallId: "call-error", durationMs: 250, destructive: 1, truncated: 1 },
+        {
+          id: "tu2",
+          sessionId: "tools",
+          toolCallId: "call-error",
+          status: "error",
+          durationMs: 250,
+          destructive: 1,
+          truncated: 1,
+        },
       ],
     });
+    // Corrupt the matched row's status in place: a completed part must not
+    // take destructive/duration enrichment from a row claiming error.
+    const corruptDb = new DatabaseSync(dbPath);
+    try {
+      corruptDb
+        .prepare("update tool_usage set status = ?, duration_ms = ?, destructive = ? where tool_call_id = ?")
+        .run("error", 999, 1, "call-completed");
+    } finally {
+      corruptDb.close();
+    }
     const result = await analyzeDbAtHome(home, "events", { "session-id": "tools" });
     const events = result.sessions[0].events;
     const calls = events.filter((event) => event.type === "tool.call");
@@ -812,11 +847,13 @@ test("AC-6: tool parts map terminal states without fabricating running results",
     const failed = results.find((event) => event.toolInvocationId === "call-error");
     const cancelled = results.find((event) => event.toolInvocationId === "call-cancelled");
     assert.equal(completed.success, true);
-    assert.equal(completed.durationMs, 100);
-    assert.equal(completed.readOnly, true);
-    assert.equal(completed.approvalStatus, "auto-approved");
+    assert.equal(completed.durationMs, undefined);
+    assert.equal(completed.readOnly, undefined);
+    assert.equal(completed.approvalStatus, undefined);
+    assert.equal(completed.destructive, undefined);
     assert.equal(failed.success, false);
     assert.equal(failed.hasError, true);
+    assert.equal(failed.durationMs, 250);
     assert.equal(failed.destructive, true);
     assert.equal(failed.truncated, true);
     assert.equal(cancelled.success, false);
@@ -950,6 +987,7 @@ test("AC-8: failed and cancelled model requests become metadata events without u
           inputTokens: 0,
           outputTokens: 0,
           totalTokens: 0,
+          startedAt: epoch(4),
         },
       ],
     });

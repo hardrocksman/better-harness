@@ -696,8 +696,13 @@ function usageRowToEvents(row, sourceRef) {
   }];
 }
 
-function toolEnrichment(usageRow) {
+function toolEnrichment(usageRow, partStatus) {
   if (!usageRow) return {};
+  // Enrichment and the transcript's terminal state must tell the same story;
+  // a mismatched tool_usage row is untrusted rather than blended into the
+  // event (success from part, destructive flags from an unrelated row).
+  const rowStatus = typeof usageRow.status === "string" ? usageRow.status : null;
+  if (rowStatus && partStatus && rowStatus !== partStatus) return {};
   const enrichment = {};
   if (typeof usageRow.duration_ms === "number" && Number.isFinite(usageRow.duration_ms)) {
     enrichment.durationMs = usageRow.duration_ms;
@@ -751,7 +756,10 @@ function toolPartEvents(part, base, ref, options, toolUsageByCallId) {
   const events = [];
   const toolName = firstText(part.tool_name) ?? "unknown-tool";
   const toolInvocationId = firstText(part.call_id);
-  const enrichment = toolEnrichment(toolInvocationId ? toolUsageByCallId.get(toolInvocationId) : null);
+  const enrichment = toolEnrichment(
+    toolInvocationId ? toolUsageByCallId.get(toolInvocationId) : null,
+    firstText(part.tool_status),
+  );
   const startedAt = normalizeTimestamp(part.tool_start) ?? base.timestamp;
   const shared = {
     toolName,
@@ -1166,8 +1174,7 @@ function dedupeEvents(events) {
   return events.filter((event) => {
     const key = event.toolInvocationId && event.lifecyclePhase
       ? `${event.sessionId}:${event.type}:${event.lifecyclePhase}:${event.toolInvocationId}`
-      : null;
-    if (!key) return true;
+      : `${event.sessionId}:${event.type}:${event.timestamp}:${event.evidenceRef?.line ?? ""}:${event.evidenceRef?.seq ?? ""}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;

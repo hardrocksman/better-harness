@@ -42,8 +42,8 @@ async function writeSdkDeclarations(root) {
   const declarationsPath = path.join(root, "sdk", "index.d.ts");
   await writeFixture(
     declarationsPath,
-`export { AreaChart, BarChart, Button, Callout, Card, CardBody, CardHeader, CollapsibleSection, Divider, Fluency, Grid, H1, H2, IconButton, ImprovementKataCard, LineChart, MetricsGrid, Progress, RiskHeatmap, Row, Stack, Table, Tag, Text } from "./core-primitives.js";
-export { Dialog, SendToChatButton, useCanvasAction } from "./core-primitives.js";
+`export { BarChart, Button, Callout, Card, CardBody, CardHeader, CollapsibleCard, Divider, Fluency, Grid, H1, H2, IconButton, ImprovementKataCard, LineChart, MetricsGrid, Progress, RiskHeatmap, Row, Stack, Table, Tag, Text } from "./core-primitives.js";
+export { SendToChatButton, useCanvasAction } from "./core-primitives.js";
 `,
   );
   return declarationsPath;
@@ -462,7 +462,7 @@ test("installed-like Canvas validation resolves its transform runtime from --sdk
     await cp(path.resolve("scripts/workspace-topology"), path.join(installedRoot, "scripts", "workspace-topology"), { recursive: true });
     await cp(path.resolve("templates/canvas"), path.join(installedRoot, "templates", "canvas"), { recursive: true });
     await writeFixture(path.join(sdkRoot, "package.json"), '{"name":"fixture-canvas-sdk"}\n');
-    await writeFixture(sdkDeclarationsPath, 'export { AreaChart, BarChart, Button, Callout, Card, CardBody, CardHeader, CollapsibleSection, Dialog, Divider, Fluency, Grid, IconButton, ImprovementKataCard, LineChart, MetricsGrid, Progress, RiskHeatmap, Row, SendToChatButton, Stack, Table, Tag, Text, useCanvasAction } from "./core.js";\n');
+    await writeFixture(sdkDeclarationsPath, 'export { BarChart, Button, Callout, Card, CardBody, CardHeader, CollapsibleCard, Divider, Fluency, Grid, IconButton, ImprovementKataCard, LineChart, MetricsGrid, Progress, RiskHeatmap, Row, SendToChatButton, Stack, Table, Tag, Text, useCanvasAction } from "./core.js";\n');
     await writeFixture(path.join(sdkRoot, "node_modules", "esbuild-wasm", "package.json"), '{"main":"index.cjs"}\n');
     await writeFixture(
       path.join(sdkRoot, "node_modules", "esbuild-wasm", "index.cjs"),

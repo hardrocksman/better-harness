@@ -531,6 +531,7 @@ test("includeUserHome: false keeps user-domain and plugin content out of the out
     assert.deepEqual(projectOnly.plugins, []);
     assert.equal(projectOnly.diagnostics.userCollectionSkipped, "include-user-home-disabled");
     assert.equal(projectOnly.diagnostics.userConfigPath, null);
+    assert.equal(projectOnly.diagnostics.pluginCacheRoot, null);
     assert.equal(projectOnly.diagnostics.installedPluginState, "skipped");
     assert.equal(scopesOf(projectOnly).has("user"), false);
     assert.equal(scopesOf(projectOnly).has("plugin"), false);
