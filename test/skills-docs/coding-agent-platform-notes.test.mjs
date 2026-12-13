@@ -47,7 +47,8 @@ test("session diagnostics keeps the shared workflow before platform source roots
   assertAfter(content, "~/.pi/agent/sessions", "## Platform Notes", "Sessions Diagnostics");
   assertAfter(content, "~/.workbuddy/projects", "## Platform Notes", "Sessions Diagnostics");
   assertAfter(content, "~/.grok/sessions", "## Platform Notes", "Sessions Diagnostics");
-  assert.match(content, /Supported platforms: `qoder`, `codex`, `claude`, `cursor`, `qwen`, `copilot`, `pi`, `kimi`, `workbuddy`, and `grok`/);
+  assertAfter(content, "~/.zcode/cli/db/db.sqlite", "## Platform Notes", "Sessions Diagnostics");
+  assert.match(content, /Supported platforms: `qoder`, `codex`, `claude`, `cursor`, `qwen`, `copilot`, `pi`, `kimi`, `workbuddy`, `grok`, and `zcode`/);
   assert.match(content, /Never decode Cursor `store\.db`/);
   assert.ok(content.indexOf("session-analysis.mjs sources") < content.indexOf("## Platform Notes"));
 });

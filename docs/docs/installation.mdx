@@ -145,7 +145,7 @@ boundary.
 :::tip Don't see your Coding Agent?
 
 The six tabs below are the verified Quickstart paths, while the project tracks
-ten fuller host adapters plus bounded DSH capabilities. [Compare all adapter support boundaries](./hosts/adapter-matrix),
+eleven fuller host adapters plus bounded DSH capabilities. [Compare all adapter support boundaries](./hosts/adapter-matrix),
 then [follow the new-host contribution workflow and worked pull requests](./hosts/contributing-new-coding-agent)
 if you want to add or complete an integration. You can also
 [browse current repository pull requests](https://github.com/QoderAI/better-harness/pulls)
@@ -394,6 +394,45 @@ remain explicit evidence boundaries.
 
 </TabItem>
 </Tabs>
+
+## ZCode (adapter support, not Quickstart) {#zcode}
+
+ZCode is an **adapter support** host on par with Pi, Kimi Code, WorkBuddy, and
+Grok. It has no npm package shell or native Better Harness plugin lifecycle in
+this repository, so install the Skill manually with a symlink:
+
+```bash
+# User scope (available in every ZCode workspace)
+ln -s <BETTER_HARNESS_ROOT>/skills/better-harness ~/.zcode/skills/better-harness
+
+# Or project scope (checked into the target repository)
+ln -s <BETTER_HARNESS_ROOT>/skills/better-harness <repo>/.agents/skills/better-harness
+```
+
+On Windows, create a directory junction or symbolic link with the same target
+layout. Start a new ZCode session after creating the link so the skill
+inventory reloads, then invoke Better Harness through the normal skill route.
+
+ZCode session evidence is supported through one shared SQLite database. The
+data root defaults to `~/.zcode` and follows `ZCODE_STORAGE_DIR`; the database
+defaults to `~/.zcode/cli/db/db.sqlite` and can be relocated through
+`storage.sessionDbPath`, `ZCODE_SESSION_DB_PATH`, or `ZCODE_SESSION_DB`. The
+adapter opens it read-only with short connections, is safe beside WAL writers,
+never checkpoints or copies it, and qualifies sessions only through
+`session.directory` workspace matches. Privacy is enforced in the SQL
+projection: tool I/O, reasoning, message text, titles and summaries,
+`session_input.payload`, `session_entry.data`, and error messages appear only
+with the explicit `--include-user-text`, `--include-content`, or
+`--include-command-text` flags.
+
+ZCode advertises `sessionAnalysis`, `agentCustomize`, `assetPractices`,
+`harnessReport`, `reportRendering`, and `evidenceBundle`; Checkup is not
+claimed, and `plugin status`, `plugin plan`, and `plugin verify` reject zcode
+with `UNKNOWN_HOST`. There is no lifecycle profile, npm shell, or native memory
+integration. Reports publish in portable `html` mode under
+`<workspace>/.zcode/better-harness`. ZCode stays at adapter support — not
+Verified Quickstart — until a native installation smoke is recorded. The
+[adapter matrix](./hosts/adapter-matrix#zcode) tracks the exact boundary.
 
 ## Next step
 

@@ -389,7 +389,7 @@ surface.
 ### More adapters
 
 Beyond the hosts above, Better Harness also supports Qwen Code, Pi, Kimi Code,
-WorkBuddy, and Grok. Their exact install, invocation, and
+WorkBuddy, Grok, and ZCode. Their exact install, invocation, and
 evidence boundaries live in the docs so this README stays focused:
 
 - **Qwen Code** — [installation guide](docs/docs/installation.mdx#qwen-code)
@@ -402,6 +402,8 @@ evidence boundaries live in the docs so this README stays focused:
   (`.kimi-plugin/plugin.json` plugin install).
 - **WorkBuddy** — [Host Adapter Matrix](docs/docs/hosts/adapter-matrix.md#workbuddy).
 - **Grok** — [Host Adapter Matrix](docs/docs/hosts/adapter-matrix.md#grok).
+- **ZCode** — [installation guide](docs/docs/installation.mdx#zcode) and
+  [Host Adapter Matrix](docs/docs/hosts/adapter-matrix.md#zcode).
 
 Each produces a self-contained `report.html` with paired `report.md` and
 `findings.json`; missing or partial session evidence stays explicit.

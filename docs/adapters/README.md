@@ -1,7 +1,7 @@
 # Host Adapter Matrix
 
 This is the single entry point for Claude Code, Augment/Auggie, Codex, Qoder,
-Cursor, Qwen, GitHub Copilot, Pi, Kimi Code, WorkBuddy, and Grok host
+Cursor, Qwen, GitHub Copilot, Pi, Kimi Code, WorkBuddy, Grok, and ZCode host
 boundaries, plus the
 DeepSeek Harness (DSH) verified install/discovery, developer-preview
 configured-assets, session, Asset Practices, neutral Harness analysis, and
@@ -9,8 +9,8 @@ Evidence Bundle slices, plus qualified portable HTML report rendering. Do not
 create `docs/adapters/claude-code.md`, `docs/adapters/codex.md`,
 `docs/adapters/qoder.md`, `docs/adapters/cursor.md`, `docs/adapters/qwen.md`,
 `docs/adapters/copilot.md`, `docs/adapters/pi.md`,
-`docs/adapters/kimi-code.md`, `docs/adapters/workbuddy.md`, or
-`docs/adapters/grok.md` by default.
+`docs/adapters/kimi-code.md`, `docs/adapters/workbuddy.md`,
+`docs/adapters/grok.md`, or `docs/adapters/zcode.md` by default.
 
 Adding another host? Follow
 [Contributing a New Coding Agent Host](contributing-new-coding-agent.md) before
@@ -48,6 +48,7 @@ project `.kimi-code/skills/`), then runs `/skill:better-harness`.
 | Kimi Code | Analysis-capable source-local host | `.kimi-plugin/plugin.json` | `scripts/agent-customize/providers/kimi.mjs` | `scripts/session-analysis/platforms/kimi.mjs` | self-contained HTML + Markdown | `AGENTS.md` + `~/.kimi-code/skills` + project `.kimi-code/skills`/`.kimi/skills` + `~/.kimi-code/mcp.json` | `harness evidence-bundle --platform kimi` -> validated `html` render |
 | WorkBuddy | Analysis-capable source-local host | none (skills install into `~/.workbuddy/skills`) | `scripts/agent-customize/providers/workbuddy.mjs` | `scripts/session-analysis/platforms/workbuddy.mjs` | self-contained HTML + Markdown | `~/.workbuddy` `AGENTS.md` + identity files + `.agents` + `AGENTS.md` | `session-analysis --platform workbuddy sources` -> validated `html` render |
 | Grok | Analysis-capable source-local host | none (skills install into `~/.grok/skills`) | `scripts/agent-customize/providers/grok.mjs` | `scripts/session-analysis/platforms/grok.mjs` | self-contained HTML + Markdown | `~/.grok` + `.grok` + `.agents` + `AGENTS.md` | `session-analysis --platform grok sources` -> skill symlink -> validated `html` render |
+| ZCode | Analysis-capable source-local host | none (skills install through `~/.zcode/skills` or project `.agents/skills` symlinks) | `scripts/agent-customize/providers/zcode.mjs` | `scripts/session-analysis/platforms/zcode.mjs`; workspace-qualified sessions from the shared ZCode SQLite database | self-contained HTML + Markdown | `~/.zcode` + `.zcode` + `.agents` + `AGENTS.md` | `session-analysis --platform zcode sources` -> skill symlink -> validated `html` render |
 | DeepSeek Harness (DSH) | Verified install/discovery for headless/base and Web `standard`/`code`/`cordis`; shared read-only analysis over developer-preview configured and Session evidence | `.dsh-plugin/cordis.patch.yml` host shell (one Cordis bundle row naming `scripts/dsh-skill-discovery/bundle.mjs`, which loads the local policy at `scripts/dsh-skill-discovery/index.mjs`); no lifecycle shell | `scripts/agent-customize/providers/dsh.mjs`; filesystem Skills and cwd-sensitive Instructions, configured-not-observed | `scripts/session-analysis/platforms/dsh.mjs`; `dsh-v1` for the audited format-0 session-evidence slice from DSH `dsh-v0.1.0-rc.7` and `dsh-v0.1.0-rc.8`, raw `.jsonl` and feature-detected `.jsonl.zstd` | self-contained HTML + Markdown | canonical Skill from the complete root; model Skill calls rejected | `dsh plugin --profile <name> add @qoder-ai/better-harness` -> `npm run test:dsh-bundle`; `npm run test:dsh-native`; `npm run test:dsh-configured-assets-native`; validated portable `html` render and native output-root inertness |
 
 ## Read-only Plugin Lifecycle
@@ -85,10 +86,10 @@ Plans never execute and always preserve native surface differences:
 | Pi CLI / CLI session | Persistent user/project install guidance and inventory; separate `pi -e` session-only activation whose update/remove operations are not applicable |
 | WorkBuddy | `PLUGIN_LIFECYCLE_UNSUPPORTED`; adapter evidence remains available |
 
-Kimi Code, Grok, and DSH are absent from this table on purpose: none has a
+Kimi Code, Grok, ZCode, and DSH are absent from this table on purpose: none has a
 validated native lifecycle contract yet, so lifecycle targets reject them with
-`UNKNOWN_HOST` instead of borrowing another host's install route. Kimi Code and
-Grok retain their configured-asset and session evidence. DSH retains its
+`UNKNOWN_HOST` instead of borrowing another host's install route. Kimi Code,
+Grok, and ZCode retain their configured-asset and session evidence. DSH retains its
 bounded verified discovery, configured-assets, and partial session-evidence
 slices, but has no lifecycle profile or native lifecycle claim.
 
@@ -221,6 +222,28 @@ edit host settings, or register an `apply` path.
   `signals.json`). The adapter honors `GROK_HOME`. Grok has no install shell in
   this repository; skills install manually into `~/.grok/skills` (symlink is
   enough for `/better-harness`).
+- ZCode configured assets are inventoried through
+  `scripts/agent-customize/providers/zcode.mjs`: user skills under
+  `~/.zcode/skills` and `~/.agents/skills`, commands, MCP servers and hooks from
+  `~/.zcode/cli/config.json`, the global `AGENTS.md`, subagents under
+  `~/.zcode/agents`, cached plugins under
+  `~/.zcode/cli/plugins/cache/**/.zcode-plugin/plugin.json` (with
+  `.claude-plugin/` and `.codex-plugin/` compatibility manifests), and project
+  `.zcode` plus shared `.agents` assets. Session evidence comes from
+  `scripts/session-analysis/platforms/zcode.mjs`, which opens the shared ZCode
+  SQLite database read-only with short connections, stays safe beside WAL
+  writers, never checkpoints or copies the database, and qualifies sessions only
+  through `session.directory` workspace matches. The default database is
+  `~/.zcode/cli/db/db.sqlite`; `storage.sessionDbPath`, `ZCODE_SESSION_DB_PATH`,
+  or `ZCODE_SESSION_DB` relocate it, while `--zcode-home` overrides the data
+  root and `ZCODE_STORAGE_DIR` relocates it by environment. Privacy is enforced
+  in the SQL projection: without `--include-user-text`, `--include-content`, or
+  `--include-command-text`, the output never contains tool I/O bodies,
+  reasoning, message text, session titles or summaries, `session_input.payload`,
+  `session_entry.data`, or error messages. ZCode has no install shell, lifecycle
+  profile, npm shell, or native memory integration in this repository; skills
+  install manually through `~/.zcode/skills` or project `.agents/skills`
+  symlinks.
 - DeepSeek Harness has independent bounded capabilities. Verified
   install/discovery uses DSH `0.1.1-rc.2` at audited source
   `b150a551b8d465e31e418e1b2eaf5e79bbb7d28e`. The supported discovery route is
@@ -317,7 +340,7 @@ Canonical templates live under `templates/reporting/`.
   `findings.json`, Canvas-only `canvas.json`, and `report.canvas.tsx`.
 - `cursor-canvas.md`: Cursor Canvas output contract, covering the complete
   report, native Context Usage projection, and public IDE actions.
-- `html-visual.md`: portable Claude Code/Codex/Qwen/Copilot/Pi/Kimi Code/WorkBuddy/Grok/DeepSeek Harness visual output contract, covering
+- `html-visual.md`: portable Claude Code/Codex/Qwen/Copilot/Pi/Kimi Code/WorkBuddy/Grok/ZCode/DeepSeek Harness visual output contract, covering
   `findings.json`, `report.md`, and `report.html`.
 - Markdown-only output has no visual companion.
 

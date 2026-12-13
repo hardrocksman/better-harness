@@ -12,22 +12,22 @@ fails validation:
 
 ```bash
 # Discover evidence roots for a workspace
-<node> scripts/session-analysis.mjs sources --platform <qoder|codex|claude|cursor|qwen|copilot|pi|kimi|workbuddy|grok> --workspace /path/to/repo
+<node> scripts/session-analysis.mjs sources --platform <qoder|codex|claude|cursor|qwen|copilot|pi|kimi|workbuddy|grok|zcode> --workspace /path/to/repo
 
 # Session list with event counts and time range
-<node> scripts/session-analysis.mjs facets --platform <qoder|codex|claude|cursor|qwen|copilot|pi|kimi|workbuddy|grok> --workspace /path/to/repo --limit 20
+<node> scripts/session-analysis.mjs facets --platform <qoder|codex|claude|cursor|qwen|copilot|pi|kimi|workbuddy|grok|zcode> --workspace /path/to/repo --limit 20
 
 # Compact insight cards and action candidates
-<node> scripts/session-analysis.mjs insights --platform <qoder|codex|claude|cursor|qwen|copilot|pi|kimi|workbuddy|grok> --workspace /path/to/repo --limit 20
+<node> scripts/session-analysis.mjs insights --platform <qoder|codex|claude|cursor|qwen|copilot|pi|kimi|workbuddy|grok|zcode> --workspace /path/to/repo --limit 20
 
 # Read single session events
-<node> scripts/session-analysis.mjs show --platform <qoder|codex|claude|cursor|qwen|copilot|pi|kimi|workbuddy|grok> --workspace /path/to/repo --session-id <id> --include-events
+<node> scripts/session-analysis.mjs show --platform <qoder|codex|claude|cursor|qwen|copilot|pi|kimi|workbuddy|grok|zcode> --workspace /path/to/repo --session-id <id> --include-events
 
 # Diagnose the facts admission funnel and resolve candidate refs to local sessions
-<node> scripts/session-analysis.mjs facts --platform <qoder|codex|claude|cursor|qwen|copilot|pi|kimi|workbuddy|grok> --workspace /path/to/repo --selection all-eligible --limit 5 --debug --output /tmp/session-facts-debug.json
+<node> scripts/session-analysis.mjs facts --platform <qoder|codex|claude|cursor|qwen|copilot|pi|kimi|workbuddy|grok|zcode> --workspace /path/to/repo --selection all-eligible --limit 5 --debug --output /tmp/session-facts-debug.json
 
 # Expand one debug locator with normalized commands and user text
-<node> scripts/session-analysis.mjs show --platform <qoder|codex|claude|cursor|qwen|copilot|pi|kimi|workbuddy|grok> --workspace /path/to/repo --session-id <id> --include-events --include-command-text --include-user-text
+<node> scripts/session-analysis.mjs show --platform <qoder|codex|claude|cursor|qwen|copilot|pi|kimi|workbuddy|grok|zcode> --workspace /path/to/repo --session-id <id> --include-events --include-command-text --include-user-text
 ```
 
 `facts --debug` is an operator-only diagnostic route. It exposes raw session
@@ -38,7 +38,7 @@ opening only the candidate sessions needed to explain a surprising aggregate.
 Command and user text flags are also local-only and must not be used for broad
 transcript dumps.
 
-Supported platforms: `qoder`, `codex`, `claude`, `cursor`, `qwen`, `copilot`, `pi`, `kimi`, `workbuddy`, and `grok`. Do not invent
+Supported platforms: `qoder`, `codex`, `claude`, `cursor`, `qwen`, `copilot`, `pi`, `kimi`, `workbuddy`, `grok`, and `zcode`. Do not invent
 unsupported platform names.
 Always pass the absolute target workspace and load the matching Platform Notes
 before interpreting source roots or workspace bindings.
@@ -371,3 +371,34 @@ zero-filled. The `GROK_HOME` environment variable relocates the data root.
 Route configured Grok skills, hooks, MCP servers in `config.toml`, installed
 plugins, and project `.grok` assets through `../agent-customize/global-assets.md`;
 configured presence does not prove use.
+
+### ZCode
+
+For ZCode, the analyzer reads workspace-qualified sessions from one shared
+SQLite database instead of per-session files. The default database is
+`~/.zcode/cli/db/db.sqlite`; `storage.sessionDbPath`, `ZCODE_SESSION_DB_PATH`,
+or `ZCODE_SESSION_DB` relocate it. The data root is `~/.zcode` by default,
+follows `ZCODE_STORAGE_DIR`, and can be overridden explicitly with
+`--zcode-home`. Workspace qualification uses only `session.directory` shared
+workspace matching; sessions from other workspaces are excluded, and the source
+root is intentionally marked cross-workspace rather than workspace-scoped.
+
+The database is opened read-only with short connections and closed after each
+read. The adapter is safe beside WAL writers and never copies, checkpoints,
+or writes the database. If the database is locked, migrating, or unreadable,
+the source reports `exists: true` with a `zcode-session-db-unreadable`
+warning and zero sessions instead of throwing or falling back to another
+directory.
+
+Privacy is enforced in the SQL projection layer. Without the explicit
+`--include-user-text`, `--include-content`, or `--include-command-text` flags,
+the output contains no tool input or output bodies, reasoning, message text,
+session titles or summaries, `session_input.payload`, `session_entry.data`, or
+error messages. Keep those flags local-only and bounded; they are not broad
+transcript-dump permissions.
+
+Route configured ZCode skills (`~/.zcode/skills`, shared `.agents/skills`,
+project `.zcode/skills` and `.agents/skills`), commands, MCP servers, hooks,
+plugins, subagents, and rules through `../agent-customize/global-assets.md`;
+configured presence does not prove use. ZCode has no checkup, lifecycle
+profile, npm shell, or native memory integration in this repository.

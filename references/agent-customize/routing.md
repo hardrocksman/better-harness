@@ -31,14 +31,18 @@ Route by ownership before choosing a vendor-specific feature:
 
 - Agent guides (`AGENTS.md`, `CLAUDE.md`, Copilot, Cursor, Qoder rules) ->
   `agents-md-review.md`.
-- Cursor/Qoder/Codex/Claude/Qwen/Copilot/Kimi/DSH project or user assets ->
+- Cursor/Qoder/Codex/Claude/Qwen/Copilot/Kimi/ZCode/DSH project or user assets ->
   `global-assets.md`; for Claude-specific configured-asset scope, then load
   `platforms/claude.md`; for Codex-specific operating practice, then load
   `platforms/codex.md`; for Qoder-specific feature taxonomy, then load
   `platforms/qoder.md`; for Copilot-specific operating practice, then load
   `platforms/copilot.md`; for Kimi-specific configured-asset scope, then load
-  `platforms/kimi.md`; for DSH filesystem Skills and cwd-sensitive
-  Instructions, then load `platforms/dsh.md`. For installed, user-home,
+  `platforms/kimi.md`; for DSH
+  filesystem Skills and cwd-sensitive
+  Instructions, then load `platforms/dsh.md`. ZCode assets stay on the
+  `global-assets.md` pass: its skills, commands, MCP servers, hooks, plugins,
+  subagents, and `AGENTS.md` surfaces have no separate platform note yet. For
+  installed, user-home,
   settings screenshot, plugin
   cache, or memory scope, run the Global/User Asset Pass.
 - Prior decision, user correction, remembered preference, stale recall,

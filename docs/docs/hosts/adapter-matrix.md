@@ -13,11 +13,11 @@ host-neutral.
 
 ## Support levels
 
-Better Harness currently declares ten more complete capability-level host
+Better Harness currently declares eleven more complete capability-level host
 adapters, a partial Augment/Auggie session-only adapter, plus bounded DSH
 discovery, configured-assets, and session slices.
-Six have verified public Quickstart paths. Pi, Kimi Code, WorkBuddy, and Grok
-are visible as adapter support because their installation and end-to-end
+Six have verified public Quickstart paths. Pi, Kimi Code, WorkBuddy, Grok, and
+ZCode are visible as adapter support because their installation and end-to-end
 evidence boundaries differ from that six-host set. DSH has Verified
 install/discovery for a qualified runtime/preset boundary plus developer-preview
 configured-assets and session-evidence contracts. It supports shared read-only
@@ -41,6 +41,7 @@ remains the complete capability-level source of truth.
 | Kimi Code | Adapter support | Analysis-capable source-local host | `.kimi-plugin/plugin.json` | Workspace-matching Kimi wire transcripts | Self-contained HTML + Markdown |
 | WorkBuddy | Adapter support | Analysis-capable source-local host | None; skills use WorkBuddy-owned paths | Workspace-matching WorkBuddy JSONL transcripts | Self-contained HTML + Markdown |
 | Grok | Adapter support | Analysis-capable source-local host | None; skills use Grok-owned paths | Workspace-matching Grok session dirs (`updates.jsonl`) | Self-contained HTML + Markdown |
+| ZCode | Adapter support | Analysis-capable source-local host | None; skills use ZCode-owned or shared `.agents` paths | Workspace-qualified sessions from the shared ZCode SQLite database | Self-contained HTML + Markdown |
 | DeepSeek Harness (DSH) | Verified install/discovery | Qualified headless/base and Web `standard`/`code`/`cordis`; shared read-only analysis over partial configured-assets and session evidence | `.dsh-plugin/cordis.patch.yml` Cordis bundle shell plus the local DSH Cordis policy; no lifecycle shell | DSH JSONL backend session format `0`: raw `.jsonl` and feature-detected `.jsonl.zstd` | Self-contained HTML + Markdown |
 
 The `@qoder-ai/better-harness` npm package includes all eight plugin metadata
@@ -69,7 +70,9 @@ contract is stale, persistent Pi operations without native evidence stay
 unavailable, transient Pi update/remove are not applicable, and WorkBuddy
 returns `PLUGIN_LIFECYCLE_UNSUPPORTED`. Kimi Code and Grok have no validated
 native lifecycle contract yet, so lifecycle targets reject them with
-`UNKNOWN_HOST` while their adapter evidence stays available. DSH likewise has
+`UNKNOWN_HOST` while their adapter evidence stays available. ZCode follows the
+same boundary: it has no lifecycle profile or npm shell, so lifecycle targets
+reject it with `UNKNOWN_HOST`. DSH likewise has
 no lifecycle profile: lifecycle targets reject it with `UNKNOWN_HOST`; its
 manually configured verified discovery and partial session evidence remain
 available. The shadow host profiles do not replace the canonical adapter matrix
@@ -82,7 +85,7 @@ lifecycle target.
   `canvas.json`, and `report.canvas.tsx`.
 - **Cursor Canvas** — the same complete report contract rendered with
   `cursor/canvas`, native Context Window evidence, and IDE actions.
-- **HTML visual** — portable Claude Code/Codex/Qwen/Copilot/Pi/Kimi Code/WorkBuddy/Grok/DeepSeek Harness contract
+- **HTML visual** — portable Claude Code/Codex/Qwen/Copilot/Pi/Kimi Code/WorkBuddy/Grok/ZCode/DeepSeek Harness contract
   covering `findings.json`, `report.md`, and a self-contained `report.html`
   (see the [sample report](pathname:///demo/better-harness-report/)).
 - **Markdown-only** — no visual companion.
@@ -165,6 +168,34 @@ npm-packaged host artifact; installation is a manual skill symlink into
 `~/.grok/skills/better-harness` (or project `.grok/skills`). Grok remains
 outside the verified Quickstart set until a complete interactive report-loop
 smoke is observed.
+
+### ZCode {#zcode}
+
+ZCode configured assets, workspace-qualified session evidence, and portable
+HTML routing are implemented. The data root is `~/.zcode` by default, then
+`ZCODE_STORAGE_DIR`, and can be moved explicitly with `--zcode-home`. Session
+evidence lives in one shared SQLite database, by default
+`~/.zcode/cli/db/db.sqlite`, which can be relocated through
+`storage.sessionDbPath`, `ZCODE_SESSION_DB_PATH`, or `ZCODE_SESSION_DB`. The
+adapter opens that database read-only with short connections, is safe beside
+WAL writers, never checkpoints or copies it, and scopes a run to the target
+workspace through `session.directory`. Privacy is enforced in the SQL
+projection: without `--include-user-text`, `--include-content`, or
+`--include-command-text`, output contains no tool I/O, reasoning, message
+text, titles or summaries, `session_input.payload`, `session_entry.data`, or
+error messages.
+
+ZCode advertises `sessionAnalysis`, `agentCustomize`, `assetPractices`,
+`harnessReport`, `reportRendering`, and `evidenceBundle`. Checkup is not
+claimed, and `plugin status`, `plugin plan`, and `plugin verify` reject zcode
+with `UNKNOWN_HOST`. There is no lifecycle profile, npm shell, or native
+memory integration. Skills install manually through a
+`~/.zcode/skills/better-harness` symlink or a project
+`.agents/skills/better-harness` symlink; see the
+[Installation page](../installation#zcode) for the exact steps. Reports publish
+in portable `html` mode under `<workspace>/.zcode/better-harness`. ZCode
+remains outside the verified Quickstart set until a native installation smoke
+is recorded.
 
 ### DeepSeek Harness (DSH) {#deepseek-harness-dsh}
 
