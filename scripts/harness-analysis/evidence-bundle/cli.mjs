@@ -36,6 +36,7 @@ Options:
   --kimi-home <dir>        Kimi Code data root override
   --workbuddy-home <dir>   WorkBuddy data root override
   --grok-home <dir>        Grok CLI data root override
+  --zcode-home <dir>       ZCode data root override
   --dsh-home <dir>         DeepSeek Harness config root override
   --canvas-out <file>      With Qoder or Cursor, initialize canvas.json from lead facts
   --replace-canvas         Replace that canvas.json when explicitly authorized

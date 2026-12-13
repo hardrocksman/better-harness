@@ -363,6 +363,7 @@ Options:
   --claude-state <file>      Claude state-file override
   --cursor-home <dir>        Cursor home override
   --kimi-home <dir>          Kimi Code data root override
+  --zcode-home <dir>         ZCode data root override
   --shared-cache <dir>       Qoder shared-cache override
   --include-memories         Include generated Memory title metadata
   --include-user-home        Include user/global asset metadata

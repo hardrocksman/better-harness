@@ -52,6 +52,7 @@ function summarize(inventory, options) {
     dshHome: inventory.dshHome,
     claudeStatePath: inventory.claudeStatePath,
     kimiHome: inventory.kimiHome,
+    zcodeHome: inventory.zcodeHome,
     codexAppPath: inventory.codexAppPath,
     sharedClientCacheRoot: inventory.sharedClientCacheRoot,
     workspace: inventory.workspace,

@@ -689,6 +689,7 @@ Options:
   --claude-home <dir>        Claude config root override
   --claude-state <file>      Claude state-file override
   --kimi-home <dir>          Kimi Code data root override
+  --zcode-home <dir>         ZCode data root override
   --dsh-home <dir>           DeepSeek Harness config root override
   --language <en|zh-CN>      Integrity finding language (default: en)
   --format <json|markdown>   Output format (default: json)
