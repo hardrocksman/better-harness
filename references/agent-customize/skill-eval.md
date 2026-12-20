@@ -6,7 +6,7 @@ profiles, and E0-E3 evidence ceilings. Use
 [Skill Discovery](skill-discovery.md) instead when the question is whether to
 create or extend a Skill.
 
-This protocol joins two complementary sources:
+This protocol joins three complementary sources:
 
 - Better Harness `agent-lint` supplies repository-aware, explicit-target E0
   evidence for frontmatter, descriptions, routed references, size, and
@@ -14,9 +14,12 @@ This protocol joins two complementary sources:
 - Plugin Eval supplies a deterministic local `evaluation-result` document for
   structure, estimated context budgets, helper-code checks, and benchmark
   preparation.
+- Better Harness `skill-eval` reads the eval artifacts that skill-creator writes
+  and that skill-up declares compatible, and computes routing and outcome
+  metrics bounded by the evidence ceilings.
 
-Neither source proves selection, task lift, repeatability, safety in use, or a
-later improved outcome by itself.
+None of these sources proves selection, task lift, repeatability, safety in use,
+or a later improved outcome by itself.
 
 ## Resolve the Evaluation Envelope
 
@@ -126,6 +129,40 @@ When a sanitized usage log exists, feed it back into the same engine:
 Token telemetry calibrates cost estimates. It does not prove that the Skill was
 selected correctly, applied to the task, or improved the accepted outcome.
 Record those claims only from task-linked execution artifacts and verifiers.
+
+## Import Existing Eval Artifacts
+
+When a skill-creator or skill-up evaluation has already run, read its artifacts
+instead of recomputing them by hand:
+
+```text
+node scripts/better-harness.mjs skill-eval --skill <skill-dir> --trigger <run_loop-results.json> --format markdown
+node scripts/better-harness.mjs skill-eval --benchmark <benchmark.json> --evals <evals.json> --json
+node scripts/better-harness.mjs skill-eval --benchmark-dir <benchmark-dir> --trigger <run_eval-results.json>
+```
+
+`--skill` resolves `evals/evals.json` and the newest `benchmarks/*/benchmark.json`
+under the Skill directory. `--benchmark-dir` reads the `eval-N/<configuration>/run-K/grading.json`
+layout, which keeps more than `benchmark.json` does: the token source and
+unverified claims. Missing optional inputs are reported as absent, never as a
+pass.
+
+Read the result with these boundaries:
+
+- Routing (D1) uses the same confusion tally as skill-creator's `run_loop.py`.
+  A ratio with no denominator is `null`, not a perfect score. For a description
+  loop, the held-out split of the selected iteration is preferred and labeled.
+- Outcome (D2) lift is paired per case. Without a `without_skill` baseline for
+  the same cases, lift is `null` with the reason stated.
+- `tokens` can be a token count or a character count depending on the producer.
+  Read `cost.tokens.basis` before comparing cost.
+- Artifacts establish at most E2 with a ceiling of 84, and only with a baseline,
+  three runs per case, and positive and negative routing queries that each
+  repeat. They never establish E3, and `qualityScore` stays `null`: D3-D8 and
+  the admission decision remain a review judgment under `skill-review.md`.
+- Non-differentiating, failing, and regressed assertions are leads for Fix
+  First. An assertion that passes everywhere may be weak rather than proof of
+  value.
 
 ## Normalize the Result
 

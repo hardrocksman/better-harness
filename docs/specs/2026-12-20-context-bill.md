@@ -149,3 +149,5 @@ token，给出被动合计、N 轮累计经过量与按占比排序的削减清�
   列表。同一工作区换 `--provider qoder` 时委托栏为空。
 - 未取得 Windows 与 Linux 的 CI 回执。
 - 评审：待 Review Readiness Check。
+- 最终全量回归与冻结 CLI 契约基线的修订记录见
+  [Skill Eval 标准工件导入](2026-12-20-skill-eval-standard-artifacts.md)。

@@ -55,6 +55,8 @@ Commands:
     harness-inspector        Inspect feature, Story, prompt, session, tool-call, and commit
                              provenance by product tree or date
     memory                   Discover native Memory sources and explicitly read one document
+    skill-eval               Read skill eval artifacts and compute routing and outcome metrics
+                             with the evidence ceiling
 
 Examples:
   better-harness report

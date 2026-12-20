@@ -114,7 +114,9 @@ Route by ownership before choosing a vendor-specific feature:
 - Existing Skill evaluation, audit, score explanation, benchmark design, or
   "what should I fix first" request -> `skill-eval.md`; load
   `skill-review.md` for the Gates, scorecard, and evidence ceilings, and keep
-  static quality, measured task lift, and evidence level separate.
+  static quality, measured task lift, and evidence level separate. When a
+  skill-creator or skill-up evaluation already ran, read its artifacts with
+  `<cli> skill-eval` before asking for a new run.
 - Short manual shortcut or prompt alias -> Command/Prompt shell; keep canonical
   behavior in a Skill, script, or reference.
 - Host agent hook practice -> `agent-hooks.md`; then load

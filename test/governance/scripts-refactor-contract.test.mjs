@@ -107,12 +107,12 @@ test("scripts refactor contract freezes machine-readable CLI output", () => {
     {
       label: "command inventory",
       args: ["commands", "--json"],
-      sha256: "3a10174daac4b516528996cb8634808489009db787744d77dc3d0e61dff0b413",
+      sha256: "4f1d3094775ad1fad222eddaf94ca53bab8e921ca35aebef11071bfa425cc396",
     },
     {
       label: "OpenCLI schema",
       args: ["schema"],
-      sha256: "5f790e1fc4ea09dce1a94fcf17089f3c91b858a303f994bf2e0c8a265513c33a",
+      sha256: "83e18732c8f8fa0a584650ddff82341ffe6fd49d4af7a291cc6d7bd99af415e2",
     },
     {
       label: "Harness command description",

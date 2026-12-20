@@ -87,6 +87,13 @@ const COMMANDS = [
     summary: "Parse AGENTS.md and local Markdown references for agent-instruction linting.",
   },
   {
+    name: "skill-eval",
+    kind: "direct",
+    audience: "advanced",
+    script: "skill-eval/cli.mjs",
+    summary: "Read skill eval artifacts and compute routing and outcome metrics with the evidence ceiling.",
+  },
+  {
     name: "cloc",
     kind: "direct",
     audience: "advanced",
