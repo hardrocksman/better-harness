@@ -232,6 +232,40 @@ Better Harness 的评审纪律（证据状态、负向控制、评分上限）�
 4. P1 按 E5、E9、E10、E15、E8、E6 的顺序推进；E5 与 E6 开工前先确认执行引擎与授权边界。
 5. P2 各项在 P1 的对应能力稳定后再评估。
 
+## 切片实施状态
+
+2026-12-20 起按“先做重要的几个”逐个落地。每个切片有自己的实现 spec，测试证据见各自的
+“Test and Review Evidence”。
+
+| 切片 | 对应提取项 | 实现 spec | 状态 |
+|---|---|---|---|
+| ① Claude 技能与子代理 frontmatter hooks 纳入盘点 | E3 的 hooks 部分 | [Claude frontmatter Hook 盘点](2026-12-20-claude-frontmatter-hooks-inventory.md) | 已实现，本地验证 |
+| ② Agent Skills 规范一致性检查 | E1 | [Agent Skills 规范一致性检查](2026-12-20-agent-skills-spec-conformance.md) | 已实现，本地验证 |
+| ③ Context Bill | E4 | [Context Bill](2026-12-20-context-bill.md) | 已实现，本地验证 |
+| ④ skill-eval 标准评测工件导入 | E5 | [Skill Eval 标准工件导入](2026-12-20-skill-eval-standard-artifacts.md) | 已实现，本地验证 |
+
+P0 中尚未落地的部分：E2 的安全类规则、E3 的 `allowed-tools` 与托管指令块、E11 的触发
+边界线索。它们仍按上文的计划等待各自的实现 spec。
+
+四个切片实现之后的同日修正，AC 与证据在各自的实现 spec 里：
+
+- 切片 ①：frontmatter 声明了 `hooks` 但读不了时不再静默跳过，改为记入盘点的
+  `diagnostics.unreadableFrontmatterHooks`。
+- 切片 ③：`--provider claude` 时按 Claude Code 的规则归类技能。列表项计入 `when_to_use`
+  并在 1,536 字符处截断；被子代理 `skills:` 列表点名的技能全文从“调用才载”移到新增的
+  `delegation` 栏。
+
+实施中相对本方案的三处调整：
+
+- 规范名称规则跟随官方参考校验器 `skills-ref`，而不是规范页面。页面写 `a-z`、`0-9`，
+  校验器接受任意文字的字母与数字；按页面执行会把中文命名的技能误报。
+- E1 的发现说明写在 `practice-findings.mjs`，不写入 `findings-recommend.json`：
+  `agent-assets-review` profile 不读取该目录。
+- E5 的“skill-up 的输出可以被读取”只做到了字段名层面：skill-up 的
+  `benchmark.json`、`grading.json` 生成器与 skill-creator 字段名一致，同一个读取器覆盖两者；
+  但没有用 skill-up 的真实输出样本验证。另外工件最多支撑 E2、上限 84，不产出质量分，
+  缺基线与重复不足时条件上限按 skill-review 取最小值。
+
 ## 风险与未决
 
 - 许可证。AgentShield、SkillSpector、skill-up、agentskills 为 Apache-2.0，拷贝代码或
@@ -251,10 +285,14 @@ Better Harness 的评审纪律（证据状态、负向控制、评分上限）�
 
 ## Test and Review Evidence
 
+- 本 spec 是方案层，运行时改动与测试证据在“切片实施状态”链接的各实现 spec 里。四个切片
+  合并后的验证记录见最后一个切片的“Test and Review Evidence”。
 - 文档链接用 `scripts/doc-link-graph/cli.mjs` 的导出函数做了与
   `test/skills-docs/doc-link-graph.test.mjs` 等价的检查：扫描 451 份文档，相对 `.md` 引用与
   裸文件名链接均无未解析项；技能图谱无缺失目标；Mermaid 路由图与现行生成结果一致；
   英文优先链 113 份文档无汉字。
+- 调研阶段本地未安装 `node_modules`，当时的 `vitest` 测试没有运行；实施阶段已在根目录
+  安装依赖，结果见各实现 spec。
 - 外部链接逐一探测：多数直接返回 200；一部分因本机网络间歇性失败，重试后返回 200。
   `obra/superpowers` 与 agentskills.io 的最佳实践页在本机连接超时，前者经 GitHub API
   确认仓库存在，后者经源码仓库的文件树确认路径（`docs/skill-creation/best-practices.mdx`）。
