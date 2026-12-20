@@ -1,5 +1,7 @@
-import { readdir, readFile, stat } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
+
+import { estimateTokens, markdownTokens } from "./tokens.mjs";
 
 const SURFACES = Object.freeze(["Rules", "Skills", "Custom Agents", "Hooks", "MCP"]);
 const SURFACE_TYPES = Object.freeze({
@@ -173,33 +175,6 @@ function itemAssetKey(item, surface, index) {
     || `${surface.toLowerCase()}-${index + 1}`;
 }
 
-async function markdownBytes(root, limit = 100) {
-  const metadata = await stat(root).catch(() => null);
-  if (!metadata) return 0;
-  if (metadata.isFile()) {
-    return root.toLowerCase().endsWith(".md") ? (await readFile(root).catch(() => Buffer.alloc(0))).byteLength : 0;
-  }
-  if (!metadata.isDirectory()) return 0;
-  let total = 0;
-  let visited = 0;
-  const queue = [root];
-  while (queue.length > 0 && visited < limit) {
-    const directory = queue.shift();
-    const entries = await readdir(directory, { withFileTypes: true }).catch(() => []);
-    for (const entry of entries) {
-      if (visited >= limit) break;
-      const target = path.join(directory, entry.name);
-      if (entry.isDirectory()) {
-        queue.push(target);
-      } else if (entry.isFile() && entry.name.toLowerCase().endsWith(".md")) {
-        total += (await readFile(target).catch(() => Buffer.alloc(0))).byteLength;
-        visited += 1;
-      }
-    }
-  }
-  return total;
-}
-
 function tokenBand(value, thresholds) {
   if (!Number.isFinite(value)) return "unavailable";
   if (value <= thresholds.good) return "good";
@@ -230,9 +205,9 @@ async function skillBudgetEvidence(items) {
     const content = entryPath ? await readFile(entryPath, "utf8").catch(() => "") : "";
     if (!content) continue;
     const root = path.dirname(entryPath);
-    const descriptionTokens = Math.ceil(text(item?.description).length / 4);
-    const invokeTokens = Math.ceil(content.length / 4);
-    const deferredTokens = Math.ceil(await markdownBytes(path.join(root, "references")) / 4);
+    const descriptionTokens = estimateTokens(item?.description);
+    const invokeTokens = estimateTokens(content);
+    const deferredTokens = await markdownTokens(path.join(root, "references"));
     budgets.push({ assetKey, triggerTokens: descriptionTokens, invokeTokens, deferredTokens });
     checks.push(
       budgetCheck("trigger-cost-tokens", descriptionTokens, { good: 48, moderate: 92, heavy: 150 }, assetKey),
@@ -255,7 +230,7 @@ async function customAgentStaticEvidence(items) {
     readableCount += 1;
     const frontmatter = content.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/u);
     const prompt = frontmatter ? content.slice(frontmatter[0].length).trim() : content.trim();
-    maxPromptTokens = Math.max(maxPromptTokens, Math.ceil(prompt.length / 4));
+    maxPromptTokens = Math.max(maxPromptTokens, estimateTokens(prompt));
     if (frontmatter && /^tools\s*:/imu.test(frontmatter[1])) explicitToolBoundaryCount += 1;
   }
   return { maxPromptTokens, explicitToolBoundaryCount, readableCount };

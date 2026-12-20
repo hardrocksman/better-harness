@@ -42,7 +42,8 @@ Commands:
     agent-lint               Parse AGENTS.md and local Markdown references for agent-instruction
                              linting
     coding-agent-practices   Inspect coding-agent assets and practice evidence
-                             subcommands: asset-baseline, inventory, asset-integrity
+                             subcommands: asset-baseline, inventory, asset-integrity,
+                             context-bill
 
   Maintainer Diagnostics
     core-change-watch        Build static project, history, core-path, and diff evidence

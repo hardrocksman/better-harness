@@ -234,6 +234,12 @@ const COMMANDS = [
         script: "coding-agent-practices/asset-integrity.mjs",
         summary: "Review Memory title, enabled Plugin, and Hook metadata for bounded overlap candidates.",
       },
+      {
+        name: "context-bill",
+        audience: "advanced",
+        script: "coding-agent-practices/context-bill.mjs",
+        summary: "Estimate the context configured assets load passively and list the largest items.",
+      },
     ],
   },
   {

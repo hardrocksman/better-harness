@@ -54,6 +54,17 @@ Route by ownership before choosing a vendor-specific feature:
   metadata-only integrity scan from Platform Notes, then load
   `memory-review.md`, `global-assets.md`, or `hooks-review.md` for the affected
   owner. The scan never authorizes mutation.
+- How much context configured assets load passively, or which passive item to
+  cut first -> run `<cli> coding-agent-practices context-bill <provider>
+  --workspace <target> --json`. It is a static estimate sized from configured
+  files: it reads no session, does not measure Hook output or MCP tool
+  definitions, and never authorizes mutation. Treat its totals as estimates, not
+  observed usage; load `skill-review.md` before changing a Skill it lists. With
+  provider `claude`, the bill follows Claude Code's listing rules: a Skill is
+  listed by `description` plus `when_to_use` cut at 1,536 characters, and a
+  Skill named in a Custom Agent's `skills` list is counted under `delegation`
+  because that agent injects its full text at startup. Read the bill's
+  `assumptions` for the host behavior it leaves out.
 - Why a known Rule, Skill, Memory, Hook, Command, MCP, Agent, or Workflow was
   not used; repeated correction/rediscovery; cross-asset freshness; or whether
   a lesson became a maintainable capability -> `knowledge-assets-review.md`.
