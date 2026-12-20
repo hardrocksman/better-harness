@@ -77,11 +77,11 @@ const TASK_LOOP_HOST_FINDING_FIELDS = Object.freeze([
 const LEGACY_TASK_LOOP_HOST_FINDING_FIELDS = Object.freeze(["kind", "subdimensionRefs", "evidenceBridge"]);
 const TASK_LOOP_CANVAS_SUMMARY_FIELDS = Object.freeze([
   "evidenceMode", "atAGlance", "evidenceBoundary", "semanticFacets",
-  "usageActivity", "usageEfficiency", "contextUsage", "learningCapture",
+  "usageActivity", "usageEfficiency", "contextUsage", "contextBill", "learningCapture",
 ]);
 const TASK_LOOP_MACHINE_SUMMARY_FACT_FIELDS = Object.freeze([
   "evidenceMode", "evidenceBoundary", "semanticFacets", "learningCapture",
-  "usageActivity", "usageEfficiency", "contextUsage",
+  "usageActivity", "usageEfficiency", "contextUsage", "contextBill",
 ]);
 const TASK_LOOP_CANVAS_DIMENSION_FIELDS = Object.freeze([
   "id", "level", "state", "subdimensions", "evidenceBridge", "blocker", "scoreReason", "scoreConfidence", "scoreEvidenceRefs",
@@ -1636,6 +1636,9 @@ export function projectTaskLoopReportFacts(source) {
     ...(source?.sessionEvents?.contextUsage
       ? { contextUsage: JSON.parse(JSON.stringify(source.sessionEvents.contextUsage)) }
       : {}),
+    ...(source?.sessionEvents?.contextBill
+      ? { contextBill: JSON.parse(JSON.stringify(source.sessionEvents.contextBill)) }
+      : {}),
   };
   const usageErrors = validateTaskLoopUsagePair(summaryFacts);
   if (usageErrors.length > 0) {
@@ -1661,6 +1664,9 @@ function taskLoopSummaryFactsErrors(summaryFacts) {
     }
     if (summaryFacts.contextUsage !== undefined) {
       errors.push(...contextUsageErrors(summaryFacts.contextUsage));
+    }
+    if (summaryFacts.contextBill !== undefined) {
+      errors.push(...contextBillErrors(summaryFacts.contextBill));
     }
     errors.push(...requiredTaskLoopUsageErrors(summaryFacts));
     errors.push(...validateTaskLoopUsagePair(summaryFacts));
@@ -2759,6 +2765,7 @@ export function validateCompactTaskLoopFindings(data) {
   }
   if (summary.aiAgentPractice !== undefined) errors.push(...aiAgentPracticeErrors(summary.aiAgentPractice));
   if (summary.contextUsage !== undefined) errors.push(...contextUsageErrors(summary.contextUsage));
+  if (summary.contextBill !== undefined) errors.push(...contextBillErrors(summary.contextBill));
   if (summary.assignmentSummaries !== undefined && !Array.isArray(summary.assignmentSummaries)) {
     errors.push("findings.json summary.assignmentSummaries must be an array when supplied");
   }
@@ -3115,6 +3122,97 @@ function contextUsageErrors(usage) {
     if (!Number.isInteger(usage.percentFull) || usage.percentFull < 0 || usage.percentFull > 100) errors.push(`${prefix}.percentFull must be 0-100 when observed`);
   } else if (usage.categories.length > 0 || usage.items.length > 0) {
     errors.push(`${prefix} unobserved snapshots must not contain category or item claims`);
+  }
+  return errors;
+}
+
+// The context bill is a machine fact sized from configured files, so every
+// number here is an estimate. The validator pins the shape the analyzer
+// produces and keeps the estimate from masquerading as an observation.
+function contextBillErrors(fact) {
+  const prefix = "summary.contextBill";
+  if (!isObject(fact)) return [`${prefix} must be an object when supplied`];
+  const errors = [];
+  errors.push(...unsupportedFields(fact, [
+    "kind", "schemaVersion", "provider", "evidence", "turns", "totals", "unmeasured", "assumptions", "cutList",
+  ], prefix));
+  if (fact.kind !== "context-bill") errors.push(`${prefix}.kind must be context-bill`);
+  if (fact.schemaVersion !== 1) errors.push(`${prefix}.schemaVersion must be 1`);
+  if (fact.evidence !== "static-estimate") errors.push(`${prefix}.evidence must be static-estimate`);
+  if (typeof fact.provider !== "string" || !fact.provider.trim()) errors.push(`${prefix}.provider must be a non-empty string`);
+  if (!Number.isInteger(fact.turns) || fact.turns < 1 || fact.turns > 100000) {
+    errors.push(`${prefix}.turns must be an integer from 1 to 100000`);
+  }
+  const totals = fact.totals;
+  if (!isObject(totals)) {
+    errors.push(`${prefix}.totals must be an object`);
+  } else {
+    const totalsPrefix = `${prefix}.totals`;
+    errors.push(...unsupportedFields(totals, [
+      "alwaysLoaded", "listing", "passive", "conditional", "delegation", "repeatedPassive",
+    ], totalsPrefix));
+    for (const field of ["alwaysLoaded", "listing", "passive", "conditional", "delegation", "repeatedPassive"]) {
+      if (!Number.isInteger(totals[field]) || totals[field] < 0) errors.push(`${totalsPrefix}.${field} must be a non-negative integer`);
+    }
+    if (Number.isInteger(totals.alwaysLoaded) && Number.isInteger(totals.listing) && Number.isInteger(totals.passive)
+      && totals.passive !== totals.alwaysLoaded + totals.listing) {
+      errors.push(`${totalsPrefix}.passive must equal alwaysLoaded + listing`);
+    }
+  }
+  const passive = Number(isObject(totals) ? totals.passive : Number.NaN);
+  if (!Array.isArray(fact.unmeasured)) {
+    errors.push(`${prefix}.unmeasured must be an array`);
+  } else {
+    fact.unmeasured.forEach((entry, index) => {
+      const entryPrefix = `${prefix}.unmeasured[${index}]`;
+      if (!isObject(entry)) {
+        errors.push(`${entryPrefix} must be an object`);
+        return;
+      }
+      errors.push(...unsupportedFields(entry, ["id", "count", "perTurn", "toolCount", "note"], entryPrefix));
+      if (typeof entry.id !== "string" || !entry.id.trim()) errors.push(`${entryPrefix}.id must be a non-empty string`);
+      if (!Number.isInteger(entry.count) || entry.count < 0) errors.push(`${entryPrefix}.count must be a non-negative integer`);
+      if (entry.perTurn !== undefined && (!Number.isInteger(entry.perTurn) || entry.perTurn < 0)) {
+        errors.push(`${entryPrefix}.perTurn must be a non-negative integer when supplied`);
+      }
+      if (entry.toolCount !== undefined && entry.toolCount !== null
+        && (!Number.isInteger(entry.toolCount) || entry.toolCount < 0)) {
+        errors.push(`${entryPrefix}.toolCount must be null or a non-negative integer when supplied`);
+      }
+      if (typeof entry.note !== "string" || !entry.note.trim()) errors.push(`${entryPrefix}.note must be a non-empty string`);
+    });
+  }
+  if (!Array.isArray(fact.assumptions) || fact.assumptions.some((value) => typeof value !== "string" || !value.trim())) {
+    errors.push(`${prefix}.assumptions must be an array of non-empty strings`);
+  }
+  if (!Array.isArray(fact.cutList)) {
+    errors.push(`${prefix}.cutList must be an array`);
+  } else {
+    if (fact.cutList.length > 10) errors.push(`${prefix}.cutList must contain at most 10 rows`);
+    fact.cutList.forEach((item, index) => {
+      const itemPrefix = `${prefix}.cutList[${index}]`;
+      if (!isObject(item)) {
+        errors.push(`${itemPrefix} must be an object`);
+        return;
+      }
+      errors.push(...unsupportedFields(item, ["section", "name", "path", "tokens", "share"], itemPrefix));
+      if (typeof item.section !== "string" || !item.section.trim()) errors.push(`${itemPrefix}.section must be a non-empty string`);
+      if (typeof item.name !== "string" || !item.name.trim()) errors.push(`${itemPrefix}.name must be a non-empty string`);
+      if (!Number.isInteger(item.tokens) || item.tokens < 0) {
+        errors.push(`${itemPrefix}.tokens must be a non-negative integer`);
+      } else if (Number.isInteger(passive) && item.tokens > passive) {
+        errors.push(`${itemPrefix}.tokens must not exceed totals.passive`);
+      }
+      if (typeof item.share !== "number" || !Number.isFinite(item.share) || item.share < 0 || item.share > 1) {
+        errors.push(`${itemPrefix}.share must be a number from 0 to 1`);
+      }
+      if (item.path !== undefined) {
+        if (typeof item.path !== "string") errors.push(`${itemPrefix}.path must be a string when supplied`);
+        else if (path.isAbsolute(item.path) || item.path === ".." || item.path.startsWith(`..${path.sep}`) || item.path.startsWith("../")) {
+          errors.push(`${itemPrefix}.path must stay root-relative`);
+        }
+      }
+    });
   }
   return errors;
 }

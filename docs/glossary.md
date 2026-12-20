@@ -46,6 +46,7 @@ for extension surfaces, read [community.md](community.md).
 | Term | What it means | Owner / read next |
 |---|---|---|
 | Harness report concepts | Terms that can appear in `findings.json`, score rows, report cards, AI Agent Practices rows, recommendations, or reader notes. | [model routing](../models/routing.md); [report contract](../skills/better-harness/SKILL.md#report-output) |
+| Context bill | A machine summary fact sizing the context configured assets load passively (always, listing, invoke, delegation) as a static estimate; distinct from observed `contextUsage`. | [report contract](../skills/better-harness/SKILL.md#report-output) |
 | Evidence boundary | The rule that separates static file evidence from executed command, CI, runtime, or UI evidence; unverified areas cap confidence. | [Core Change Watch](../references/project-harness/core-change-watch.md) |
 | Detector / signal | A named evidence contract (e.g. `context-fluency`) that projects raw evidence into scorecard rows. | Start with [model routing](../models/routing.md); executable or workflow-specific signals stay with their capability or skill-local owner. |
 | Confidence | Low/Medium/High rating bound to how much was actually executed vs. only read; static-only first passes stay Low/Medium. | [skills/better-harness/SKILL.md](../skills/better-harness/SKILL.md) |

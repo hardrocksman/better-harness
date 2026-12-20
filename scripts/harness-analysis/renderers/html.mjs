@@ -476,6 +476,34 @@ function renderUsageLists(summary, language) {
   </div>`;
 }
 
+// The context bill is a static estimate from configured files, never an
+// observed value, so the block always carries that boundary next to the
+// observed usage signals above.
+function renderContextBill(summary, language) {
+  const bill = summary?.contextBill;
+  if (!bill || typeof bill !== "object") return "";
+  const totals = bill.totals ?? {};
+  const tokens = (value) => formatNumber(Number.isInteger(Number(value)) ? Number(value) : 0, language);
+  const cuts = list(bill.cutList);
+  const maxCut = Math.max(1, ...cuts.map((row) => number(row?.tokens)));
+  const unmeasured = list(bill.unmeasured);
+  return `<div class="long-session-review" data-context-bill>
+    <div class="long-session-heading">
+      <div><span class="label">${renderVisibleText(copy(language, "Context bill", "上下文账单"), language)}</span><h3>${renderVisibleText(copy(language, "Configured context loaded passively", "配置资产被动载入的上下文"), language)}</h3></div>
+      <p>${renderVisibleText(copy(language, `Static estimate from configured files for provider ${bill.provider}; no session was read. Repeated passive volume over ${tokens(bill.turns)} turns: ${tokens(totals.repeatedPassive)} tokens.`, `按 provider ${bill.provider} 的配置文件静态估算；未读取任何会话。按 ${tokens(bill.turns)} 轮累计的被动经过量：${tokens(totals.repeatedPassive)} tokens。`), language)}</p>
+    </div>
+    <div class="stacked-metrics">
+      ${metric(copy(language, "Passive per session", "每会话被动"), tokens(totals.passive), copy(language, "always + listing", "必载 + 列表"), language)}
+      ${metric(copy(language, "Always loaded", "每会话必载"), tokens(totals.alwaysLoaded), copy(language, "rules", "规则文件"), language)}
+      ${metric(copy(language, "Listed every session", "每会话列表"), tokens(totals.listing), copy(language, "descriptions", "描述文本"), language)}
+      ${metric(copy(language, "Loaded on invoke", "调用才载"), tokens(totals.conditional), copy(language, "bodies, commands, references", "正文、命令、引用"), language)}
+      ${metric(copy(language, "Loaded on delegation", "委托载入"), tokens(totals.delegation), copy(language, "preloaded skills", "预载技能"), language)}
+    </div>
+    ${cuts.length > 0 ? `<div class="usage-list">${cuts.map((row) => `<div class="usage-row"><span>${renderVisibleText(copy(language, `${row.name} (${row.section})`, `${row.name}（${row.section}）`), language)}</span><i><b style="width:${clamp((number(row?.tokens) / maxCut) * 100)}%"></b></i><strong>${renderVisibleText(copy(language, `${tokens(row?.tokens)} · ${(Number(row?.share) * 100).toFixed(1)}%`, `${tokens(row?.tokens)} · ${(Number(row?.share) * 100).toFixed(1)}%`), language)}</strong></div>`).join("")}</div>` : ""}
+    ${unmeasured.length > 0 ? `<p class="long-session-boundary">${renderVisibleText(copy(language, `Not measured: ${unmeasured.map((entry) => `${entry.id} × ${tokens(entry.count)}`).join(", ")}.`, `未测量：${unmeasured.map((entry) => `${entry.id} × ${tokens(entry.count)}`).join("、")}。`), language)}</p>` : ""}
+  </div>`;
+}
+
 function renderFindings(reportData, language) {
   const dimensions = new Map(list(reportData.summary?.dimensions).map((row) => [row.id, row.label ?? row.id]));
   const findings = list(reportData.findings);
@@ -595,6 +623,7 @@ function renderHtmlBody(reportData) {
   const overview = summary.overview ?? summary.strengths?.[0] ?? copy(language, "Reviewed Harness evidence is ready for inspection.", "已复核的 Harness 证据可供检查。" );
   const population = reviewedSessionPopulation(summary, language);
   const hasUsage = summary.usageActivity !== undefined || summary.usageEfficiency !== undefined;
+  const hasContextBill = summary.contextBill !== undefined;
   const effectiveness = loopEffectiveness(dimensions);
   const progress = repairProgress(findings);
 
@@ -614,7 +643,7 @@ function renderHtmlBody(reportData) {
     ${metric(copy(language, "Findings", "待处理 Finding"), findings.length, `${high} High · ${medium} Medium`, language)}
   </div>
   ${section("fluency", copy(language, "01 · Readiness", "01 · 就绪度"), copy(language, "Five-dimension fluency", "五维流畅度"), renderDimensionGrid(summary, language), copy(language, "Scores and states come from the reviewed source.", "分数与状态来自已复核 source。"), language)}
-  ${hasUsage ? section("activity", copy(language, "02 · Signals", "02 · 信号"), copy(language, "Project usage", "项目用量"), `${renderActivity(summary, language)}${renderLongSessionTraces(summary, language)}${renderUsageLists(summary, language)}`, copy(language, "Volume is context, not an outcome claim.", "用量是背景，不是结果结论。"), language) : ""}
+  ${(hasUsage || hasContextBill) ? section("activity", copy(language, "02 · Signals", "02 · 信号"), copy(language, "Project usage", "项目用量"), `${hasUsage ? `${renderActivity(summary, language)}${renderLongSessionTraces(summary, language)}${renderUsageLists(summary, language)}` : ""}${renderContextBill(summary, language)}`, copy(language, "Volume is context, not an outcome claim.", "用量是背景，不是结果结论。"), language) : ""}
   ${section("findings", copy(language, "03 · Action", "03 · 行动"), copy(language, "Findings and recommendations", "Finding 与建议"), `${renderFindings(reportData, language)}${suggestions.length ? renderSuggestions(summary, language) : ""}`, taskLoopReport ? copy(language, `${findings.length} findings · ${suggestions.length} suggestions`, `${findings.length} 条 finding · ${suggestions.length} 条建议`) : copy(language, `${findings.length} reviewed items`, `${findings.length} 条已复核项`), language)}
   ${section("customize", copy(language, "04 · Capability", "04 · 能力"), copy(language, "Agent Customize", "Agent 自定义"), renderCustomize(summary, language), copy(language, "Inspected project and authorized host surfaces.", "已检查的项目与授权宿主能力面。"), language)}
   ${section("methodology", copy(language, "05 · Boundary", "05 · 边界"), copy(language, "Evidence and methodology", "证据与方法"), renderEvidence(summary, language), copy(language, "Reader-safe evidence only.", "仅使用读者安全证据。"), language)}`;

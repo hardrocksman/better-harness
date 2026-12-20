@@ -276,12 +276,18 @@ P0 中尚未落地的部分：E2 的安全类规则、E3 的 `allowed-tools` 与
   同步交付。
 - 宿主版本漂移。Claude Code 的事件与 frontmatter 能力带有版本条件，适配需要漂移夹具。
 - 评测成本。E5 与 E6 的动态执行会产生模型费用，并可能把代码发送到第三方引擎。
-- [NEEDS CLARIFICATION: 动态评测的执行引擎用外部 skill-up（含 `qodercli`）还是原生实现？]
-- [NEEDS CLARIFICATION: 上下文账单是否进入公开报告？这会触及报告契约 v26。]
-- [NEEDS CLARIFICATION: 技能契约的声明位置用 frontmatter 扩展键还是旁车文件？先支持哪些宿主？]
+
+已定决策（2026-12-20，用户逐项确认）：
+
+- 动态评测执行引擎：外部 skill-up。第一步是一次兼容性实测：用真实 skill-up 输出喂
+  `skill-eval`，验证字段互通；该步骤产生模型费用并安装外部工具，待明确指示后执行。
+- 上下文账单：进入公开报告。实现按
+  [Context Bill 进入公开报告](2026-12-20-context-bill-public-report.md) 准备。
+- 技能契约声明位置：旁车 `evals/contract.json`；先支持哪些宿主仍未定。
+- OpenCode、Gemini CLI 等宿主：暂不纳入适配矩阵，等真实需求与愿意维护夹具的维护者。
+
 - [NEEDS CLARIFICATION: OTel 导出的落盘格式与采集器由谁提供？]
 - [NEEDS CLARIFICATION: 捆绑可执行脚本的技能是否提高准入门槛？依据是 2.12 倍的风险比。]
-- [NEEDS CLARIFICATION: OpenCode、Gemini CLI 等宿主是否纳入适配矩阵？这需要维护者决策。]
 
 ## Test and Review Evidence
 

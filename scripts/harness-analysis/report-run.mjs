@@ -13,6 +13,7 @@ import {
 } from "../host-support/index.mjs";
 import { parseArgs } from "../session-analysis/index.mjs";
 import { resolveConfiguredCwd } from "../workspace-topology/index.mjs";
+import { contextBillReportFactForWorkspace } from "../coding-agent-practices/context-bill.mjs";
 import { formatHarnessEvidence } from "./evidence-brief.mjs";
 import { validateHarnessReportSource } from "./report-source/index.mjs";
 import { projectTaskLoopReportFacts, taskLoopCanvasFromSummaryFacts } from "./task-loop-report.mjs";
@@ -188,6 +189,11 @@ export async function analyzeHarnessEvidence(options = {}) {
   }
   const evidence = formatHarnessEvidence(source, { workspace, platform, language });
   if (format === "text") return evidence;
+  // The context bill is a machine summary fact: computed here from the target
+  // workspace, quoted verbatim by the authoring step, never invented by it.
+  // Optional — a failed or empty estimate just leaves the field absent.
+  const contextBill = await contextBillReportFactForWorkspace({ workspace, provider: platform });
+  if (contextBill) source.sessionEvents.contextBill = contextBill;
   const summaryFacts = projectTaskLoopReportFacts(source);
   const canvasPath = requestedCanvasOut ? path.resolve(String(requestedCanvasOut)) : null;
   let canvasReplaced = false;

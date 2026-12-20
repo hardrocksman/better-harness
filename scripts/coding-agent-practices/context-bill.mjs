@@ -355,6 +355,56 @@ function count(value) {
   return value.toLocaleString("en-US");
 }
 
+// The bounded subset of a bill a public report embeds: totals, the cut list
+// capped at MAX_CUT_LIST, unmeasured counts, and the assumptions. Item lists
+// and file bodies never travel with it. A bill with nothing to report yields
+// null, so the report field stays absent instead of an empty shell.
+export function contextBillReportFact(bill) {
+  const totals = bill?.totals;
+  if (!totals) return null;
+  const values = ["alwaysLoaded", "listing", "passive", "conditional", "delegation", "repeatedPassive"]
+    .map((field) => Number(totals[field]));
+  if (!values.every((value) => Number.isInteger(value) && value >= 0)) return null;
+  const [alwaysLoaded, listing, passive, conditional, delegation, repeatedPassive] = values;
+  if (passive === 0 && conditional === 0 && delegation === 0) return null;
+  return {
+    kind: CONTEXT_BILL_KIND,
+    schemaVersion: CONTEXT_BILL_SCHEMA_VERSION,
+    provider: label(bill.provider, 64),
+    evidence: bill.evidence,
+    turns: bill.turns,
+    totals: { alwaysLoaded, listing, passive, conditional, delegation, repeatedPassive },
+    unmeasured: rows(bill.unmeasured).map((entry) => ({
+      id: label(entry?.id, 64),
+      count: entry?.count,
+      ...(Number.isInteger(entry?.perTurn) ? { perTurn: entry.perTurn } : {}),
+      ...(entry?.toolCount === null || Number.isInteger(entry?.toolCount) ? { toolCount: entry.toolCount } : {}),
+      note: label(entry?.note, 300),
+    })),
+    assumptions: rows(bill.assumptions).map((entry) => label(entry, 400)),
+    cutList: rows(bill.cutList)
+      .slice(0, MAX_CUT_LIST)
+      .map((item) => ({
+        section: label(item?.section, 64),
+        name: label(item?.name, 200),
+        ...(item?.path ? { path: label(item.path, 400) } : {}),
+        tokens: item?.tokens,
+        share: item?.share,
+      })),
+  };
+}
+
+// Build the report fact for a workspace. The boundary is the target workspace
+// only: no user-home assets are read. Any failure yields null; a report is
+// never blocked by the bill.
+export async function contextBillReportFactForWorkspace({ workspace, provider, turns = DEFAULT_TURNS } = {}) {
+  try {
+    return contextBillReportFact(await buildContextBill({ workspace, provider, turns }));
+  } catch {
+    return null;
+  }
+}
+
 function unmeasuredLine(entry) {
   const detail = entry.id === "mcp" && entry.toolCount !== null
     ? ` (tools ${count(entry.toolCount)})`

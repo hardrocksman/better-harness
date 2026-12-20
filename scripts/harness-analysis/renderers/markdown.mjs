@@ -216,6 +216,37 @@ function readerLearningState(value) {
   }[value] ?? "Not observed";
 }
 
+// The context bill is a static estimate from configured files; the heading
+// only appears when the analyzer supplied one.
+function renderContextBillSection(source) {
+  const bill = source.summary?.contextBill;
+  if (!bill || typeof bill !== "object") return "";
+  const totals = bill.totals ?? {};
+  const tokens = (value) => Number.isInteger(Number(value)) ? Number(value).toLocaleString("en-US") : "0";
+  const cuts = Array.isArray(bill.cutList) ? bill.cutList : [];
+  const unmeasured = Array.isArray(bill.unmeasured) ? bill.unmeasured : [];
+  const locale = source.summary?.locale;
+  const label = (en, zh) => locale === "zh-CN" ? zh : en;
+  return `## Context Bill
+
+${label("Static estimate from configured files; no session was read.", "按配置文件静态估算；未读取任何会话。")} ${label(`Provider ${bill.provider}; repeated passive over ${tokens(bill.turns)} turns: ${tokens(totals.repeatedPassive)} tokens.`, `Provider 为 ${bill.provider}；按 ${tokens(bill.turns)} 轮累计的被动经过量：${tokens(totals.repeatedPassive)} tokens.`)}
+
+${tableRow([label("Load", "加载方式"), label("Tokens", "Token 数")])}
+${tableRow(["---", "---"])}
+${tableRow([label("Always loaded", "每会话必载"), tokens(totals.alwaysLoaded)])}
+${tableRow([label("Listed every session", "每会话列表"), tokens(totals.listing)])}
+${tableRow([label("Passive subtotal", "被动合计"), tokens(totals.passive)])}
+${tableRow([label("Loaded on invoke", "调用才载"), tokens(totals.conditional)])}
+${tableRow([label("Loaded on delegation", "委托载入"), tokens(totals.delegation)])}
+${cuts.length > 0 ? `
+${label("Largest passive items, largest first:", "最大的被动项，从大到小：")}
+
+${cuts.map((cut) => `- ${cut.name} (${cut.section}): ${tokens(cut.tokens)} tokens · ${(Number(cut.share) * 100).toFixed(1)}%${cut.path ? ` — \`${cut.path}\`` : ""}`).join("\n")}` : ""}
+${unmeasured.length > 0 ? `
+${unmeasured.map((entry) => `- ${label("Not measured", "未测量")}: ${entry.id} × ${tokens(entry.count)} — ${entry.note}`).join("\n")}` : ""}
+`;
+}
+
 function renderTaskLoopMarkdown(source) {
   const glance = source.summary?.atAGlance ?? {};
   const radius = glance.demonstratedAutonomyRadius ?? {};
@@ -297,6 +328,7 @@ ${smallCheckRows.join("\n")}
 - Delivery grades observed: ${value(boundary.deliveryEvidenceLevels)}
 - Source gaps: ${value(boundary.sourceGaps)}
 - Learning comparison: ${readerLearningState(learning.state)}; ${value(learning.interventions?.length, 0)} declared intervention(s)
+${renderContextBillSection(source)}
 `;
 }
 
