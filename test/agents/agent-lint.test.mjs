@@ -556,6 +556,141 @@ ${filler}
   }
 });
 
+test("agent-assets-review reports Agent Skills specification limit violations", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "better-harness-agent-lint-skills-spec-"));
+  const qoderHome = path.join(root, ".home", "qoder");
+  const sharedClientCacheRoot = path.join(root, ".home", "shared-cache");
+  const description = "Use when a release needs a bounded validation pass.";
+
+  try {
+    const skills = {
+      [ "a".repeat(65) ]: { description },
+      Bad_Name: { description },
+      "PDF-Processing": { description },
+      "-leading": { description },
+      "pdf--processing": { description },
+      Snake_Case: { description, unnamed: true },
+      // CRLF frontmatter with an over-limit description is measured the same way.
+      "crlf-wide": { description: "d".repeat(1025), newline: "\r\n" },
+      "wide-description": { description: "d".repeat(1025) },
+      "wide-compatibility": { description, compatibility: "c".repeat(501) },
+    };
+    for (const [folder, fields] of Object.entries(skills)) {
+      await writeText(
+        path.join(root, ".agents", "skills", folder, "SKILL.md"),
+        [
+          "---",
+          ...(fields.unnamed ? [] : [`name: ${folder}`]),
+          `description: ${fields.description}`,
+          ...(fields.compatibility ? [`compatibility: ${fields.compatibility}`] : []),
+          "---",
+          "",
+          `# ${fields.unnamed ? "Unnamed Skill" : folder}`,
+          "",
+        ].join(fields.newline ?? "\n"),
+      );
+    }
+
+    const payload = await runAgentLint({
+      workspace: root,
+      profile: "agent-assets-review",
+      provider: "qoder",
+      qoderHome,
+      qoderSharedClientCacheRoot: sharedClientCacheRoot,
+    });
+    const named = (id) => payload.findings.filter((finding) => finding.id === id);
+
+    const invalidNames = named("skill-name-invalid");
+    assert.deepEqual(invalidNames.map((finding) => finding.assetName).sort(), [
+      "-leading",
+      "Bad_Name",
+      "PDF-Processing",
+      "Snake_Case",
+      "a".repeat(65),
+      "pdf--processing",
+    ]);
+    assert.ok(invalidNames.every((finding) => finding.severity === "advisory"));
+    assert.ok(invalidNames.every((finding) => finding.rubricRef === "Agent Skills Specification"));
+    assert.match(invalidNames.find((finding) => finding.assetName === "a".repeat(65)).evidence, /is 65 characters \(maximum 64\)/u);
+    assert.match(invalidNames.find((finding) => finding.assetName === "Bad_Name").evidence, /contains characters other than letters, numbers, and hyphens/u);
+    assert.match(invalidNames.find((finding) => finding.assetName === "PDF-Processing").evidence, /is not lowercase/u);
+    assert.match(invalidNames.find((finding) => finding.assetName === "-leading").evidence, /starts or ends with a hyphen/u);
+    assert.match(invalidNames.find((finding) => finding.assetName === "pdf--processing").evidence, /contains consecutive hyphens/u);
+    // No frontmatter name is declared, so only the folder is judged.
+    const unnamed = invalidNames.find((finding) => finding.assetName === "Snake_Case");
+    assert.match(unnamed.evidence, /skill folder "Snake_Case"/u);
+    assert.doesNotMatch(unnamed.evidence, /frontmatter name/u);
+
+    const longDescriptions = named("skill-description-too-long");
+    assert.deepEqual(longDescriptions.map((finding) => finding.assetName).sort(), ["crlf-wide", "wide-description"]);
+    assert.ok(longDescriptions.every((finding) => finding.severity === "warning"));
+    assert.match(longDescriptions.find((finding) => finding.assetName === "wide-description").evidence, /1025-character description \(maximum 1024\)/u);
+    // Report paths stay workspace-relative on every platform.
+    assert.ok(payload.findings.every((finding) => !path.isAbsolute(finding.file ?? "")));
+
+    const longCompatibility = named("skill-compatibility-too-long");
+    assert.deepEqual(longCompatibility.map((finding) => finding.assetName), ["wide-compatibility"]);
+    assert.equal(longCompatibility[0].severity, "advisory");
+    assert.match(longCompatibility[0].evidence, /501-character compatibility field \(maximum 500\)/u);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("agent-assets-review accepts Skills at the Agent Skills specification limits", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "better-harness-agent-lint-skills-spec-edge-"));
+  const qoderHome = path.join(root, ".home", "qoder");
+  const sharedClientCacheRoot = path.join(root, ".home", "shared-cache");
+  const description = "Use when a release needs a bounded validation pass.";
+
+  try {
+    const skills = {
+      a: { description },
+      [ "a".repeat(64) ]: { description },
+      "pdf-2-processing": { description },
+      // The skills-ref validator accepts letters and digits from any script.
+      "技能-处理": { description },
+      "edge-description": { description: "d".repeat(1024), compatibility: "c".repeat(500) },
+      // CRLF frontmatter at the limits is measured the same way.
+      "crlf-edge": { description: "d".repeat(1024), newline: "\r\n" },
+      "heading-only": { description, unnamed: true },
+    };
+    for (const [folder, fields] of Object.entries(skills)) {
+      await writeText(
+        path.join(root, ".agents", "skills", folder, "SKILL.md"),
+        [
+          "---",
+          ...(fields.unnamed ? [] : [`name: ${folder}`]),
+          `description: ${fields.description}`,
+          ...(fields.compatibility ? [`compatibility: ${fields.compatibility}`] : []),
+          "---",
+          "",
+          `# ${fields.unnamed ? "Unnamed Skill" : folder}`,
+          "",
+        ].join(fields.newline ?? "\n"),
+      );
+    }
+
+    const payload = await runAgentLint({
+      workspace: root,
+      profile: "agent-assets-review",
+      provider: "qoder",
+      qoderHome,
+      qoderSharedClientCacheRoot: sharedClientCacheRoot,
+    });
+    const ids = payload.findings.map((finding) => finding.id);
+
+    assert.equal(payload.assetInventory.summary.skills, 7);
+    // A body heading stands in for a missing name but is not a declared name.
+    assert.ok(ids.includes("skill-name-mismatch"));
+    for (const id of ["skill-name-invalid", "skill-description-too-long", "skill-compatibility-too-long"]) {
+      assert.equal(ids.includes(id), false, `${id} should not be reported at the limits`);
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("agent-assets-review carries a declared plugin revision and leaves a project file undeclared", async () => {
   // The temp root is resolved because plugin scope resolution compares real
   // paths, and the platform temp directory can itself be a symlink.

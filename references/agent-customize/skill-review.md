@@ -87,6 +87,18 @@ evidence reference. Use `not-applicable` only when the reviewer explains why.
 | G4 Execution and reproducibility | Dependencies, prerequisites, outputs, errors, supported platforms, and validation are explicit | Author-machine-only paths, undeclared tools, swallowed failures, platform-specific shell assumptions |
 | G5 License and provenance | Distributed code, templates, data, and media have known origin and compatible rights | Copied third-party material with unknown or incompatible permission |
 
+When the target host implements the Agent Skills specification, treat its field
+limits as G1 evidence: `name` is 1-64 lowercase letters, numbers, and single
+hyphens that do not start or end the name, and equals the parent directory;
+`description` is 1-1024 characters; an optional `compatibility` is 1-500
+characters. The specification page lists `a-z` and `0-9`, while its
+`skills-ref validate` reference also accepts letters and digits from other
+scripts; `agent-lint` follows the validator so a non-English name is not a
+finding. It reports `skill-name-invalid`, `skill-description-too-long`, and
+`skill-compatibility-too-long`. A violation limits portability. It does not
+show that the Skill fails on its declared host, and a host that treats `name`
+as optional does not conflict with a Skill that omits it.
+
 Do not execute a discovered helper merely to decide G2 or G3. Prefer source
 inspection, fixtures, dry runs, isolated environments, and explicit user
 authorization proportionate to the side effect.

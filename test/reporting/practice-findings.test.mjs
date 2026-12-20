@@ -64,6 +64,30 @@ test("agent-lint practice reviews become grouped Agent Work Loop findings", () =
   assert.match(skills.aiFixPrompt, /agent-assets-review/);
   assert.equal(result.reviews.length, 2);
 });
+
+test("Agent Skills specification findings read as Chinese practice reasons", () => {
+  const skillFinding = (id, assetName) => ({
+    id,
+    severity: "advisory",
+    file: `.agents/skills/${assetName}/SKILL.md`,
+    assetKind: "skill",
+    assetName,
+  });
+  const result = projectAgentLintPracticeEvidence({
+    locale: "zh-CN",
+    assetReview: lintPayload("agent-assets-review", [
+      skillFinding("skill-name-invalid", "Bad_Name"),
+      skillFinding("skill-description-too-long", "wide-description"),
+      skillFinding("skill-compatibility-too-long", "wide-compatibility"),
+    ]),
+  });
+
+  assert.deepEqual(result.findings.map((finding) => finding.id), ["practice-skills-quality"]);
+  const reason = result.findings[0].reason;
+  assert.match(reason, /Bad_Name 的名称不符合 Agent Skills 规范/u);
+  assert.match(reason, /wide-description 的 frontmatter description 超过 1024 字符/u);
+  assert.match(reason, /wide-compatibility 的 compatibility 字段超过 500 字符/u);
+});
 test("clean practice reviews remain inventory evidence and create no finding", () => {
   const result = projectAgentLintPracticeEvidence({
     instructionReview: lintPayload("agents-md-review", []),

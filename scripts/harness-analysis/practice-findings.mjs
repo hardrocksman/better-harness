@@ -105,6 +105,9 @@ function findingDetail(finding, locale) {
     if (finding?.id === "skill-missing-description") return `${asset} 缺少 frontmatter description，Agent 无法稳定判断触发时机`;
     if (finding?.id === "skill-description-too-short") return `${asset} 的 frontmatter description 过短，难以稳定判断触发时机`;
     if (finding?.id === "skill-name-mismatch") return `${asset} 的声明名称与目录暴露名称不一致`;
+    if (finding?.id === "skill-name-invalid") return `${asset} 的名称不符合 Agent Skills 规范的字符与长度规则`;
+    if (finding?.id === "skill-description-too-long") return `${asset} 的 frontmatter description 超过 1024 字符`;
+    if (finding?.id === "skill-compatibility-too-long") return `${asset} 的 compatibility 字段超过 500 字符`;
     if (finding?.id === "skill-long-without-progressive-references") return `${asset} 过长且没有一跳式引用，使用时会加载过多无关上下文`;
     if (finding?.id === "skill-length-hard-cap") return `${asset} 超过 Skill 长度硬上限`;
     if (finding?.id === "root-length-hard-cap") return "根 AGENTS.md 超过 review 硬上限，关键规则容易被背景细节淹没";

@@ -1258,21 +1258,49 @@ function uniqueAssetsByFilePath(items) {
   return result;
 }
 
+// Agent Skills specification limits for the frontmatter fields.
+// See https://agentskills.io/specification
+const SKILL_NAME_MAX = 64;
+const SKILL_DESCRIPTION_MAX = 1024;
+const SKILL_COMPATIBILITY_MAX = 500;
+
+// The specification counts characters, which the skills-ref validator reads as
+// code points.
+function characterCount(value) {
+  return Array.from(value).length;
+}
+
+// Mirrors the skills-ref validator rather than the specification page: it
+// accepts letters and digits from any script, so a non-English name is not a
+// violation.
+function skillNameProblems(name) {
+  const problems = [];
+  const length = characterCount(name);
+  if (length === 0) problems.push("is empty");
+  if (length > SKILL_NAME_MAX) problems.push(`is ${length} characters (maximum ${SKILL_NAME_MAX})`);
+  if (/[^\p{L}\p{N}-]/u.test(name)) problems.push("contains characters other than letters, numbers, and hyphens");
+  if (name !== name.toLowerCase()) problems.push("is not lowercase");
+  if (name.startsWith("-") || name.endsWith("-")) problems.push("starts or ends with a hyphen");
+  if (name.includes("--")) problems.push("contains consecutive hyphens");
+  return problems;
+}
+
 function skillDescriptionFinding(skill, file, description) {
+  const reviewOptions = {
+    file,
+    assetKind: "skill",
+    assetName: skill.name,
+    scope: skill.scope,
+    sourceLabel: skill.sourceLabel,
+    rubricRef: "Agent Skills Specification",
+  };
   if (!description) {
     return finding(
       "skill-missing-description",
       "warning",
       `${skill.name} does not declare a frontmatter description.`,
       "Add a concise trigger-focused description so agents know when to load the skill.",
-      {
-        file,
-        assetKind: "skill",
-        assetName: skill.name,
-        scope: skill.scope,
-        sourceLabel: skill.sourceLabel,
-        rubricRef: "Agent Skills Specification",
-      },
+      reviewOptions,
     );
   }
   if (description.length < 16) {
@@ -1281,17 +1309,72 @@ function skillDescriptionFinding(skill, file, description) {
       "warning",
       `${skill.name} has a very short description.`,
       "Describe the observable trigger and scope in one concise sentence.",
-      {
-        file,
-        assetKind: "skill",
-        assetName: skill.name,
-        scope: skill.scope,
-        sourceLabel: skill.sourceLabel,
-        rubricRef: "Agent Skills Specification",
-      },
+      reviewOptions,
+    );
+  }
+  const length = characterCount(description);
+  if (length > SKILL_DESCRIPTION_MAX) {
+    return finding(
+      "skill-description-too-long",
+      "warning",
+      `${skill.name} has a ${length}-character description (maximum ${SKILL_DESCRIPTION_MAX}).`,
+      "Keep the frontmatter description within 1024 characters and move detail into the Skill body or references, so hosts that implement the Agent Skills specification load it in full.",
+      reviewOptions,
     );
   }
   return null;
+}
+
+// An unreadable Skill yields no frontmatter limits; reference and entrypoint
+// checks report the file problem itself.
+async function readSkillFrontmatter(filePath) {
+  try {
+    return parseFrontmatter(await readFile(filePath, "utf8"));
+  } catch {
+    return {};
+  }
+}
+
+function skillSpecificationFindings(skill, file, metadata) {
+  const findings = [];
+  const reviewOptions = {
+    file,
+    assetKind: "skill",
+    assetName: skill.name,
+    scope: skill.scope,
+    sourceLabel: skill.sourceLabel,
+    rubricRef: "Agent Skills Specification",
+  };
+  // The declared name is read from the file: an inventory item's declaredName
+  // can be a body heading when the frontmatter declares no name. The validator
+  // compares a NFKC-normalized, trimmed name.
+  const declaredName = typeof metadata.name === "string" ? metadata.name.normalize("NFKC").trim() : undefined;
+  const folderName = String(skill.name ?? "").normalize("NFKC");
+  const nameProblems = [
+    ...(declaredName ? skillNameProblems(declaredName).map((problem) => `frontmatter name "${declaredName}" ${problem}`) : []),
+    ...skillNameProblems(folderName).map((problem) => `skill folder "${skill.name}" ${problem}`),
+  ];
+  if (nameProblems.length > 0) {
+    findings.push(finding(
+      "skill-name-invalid",
+      "advisory",
+      `${file}: ${nameProblems.join("; ")}.`,
+      "Use 1-64 lowercase letters, numbers, and single hyphens for the frontmatter name and the skill folder, and keep them equal, so every host that implements the Agent Skills specification can load the Skill.",
+      reviewOptions,
+    ));
+  }
+  const compatibility = typeof metadata.compatibility === "string" ? metadata.compatibility.trim() : "";
+  const compatibilityLength = characterCount(compatibility);
+  if (compatibilityLength > SKILL_COMPATIBILITY_MAX) {
+    findings.push(finding(
+      "skill-compatibility-too-long",
+      "advisory",
+      `${file} declares a ${compatibilityLength}-character compatibility field (maximum ${SKILL_COMPATIBILITY_MAX}).`,
+      "Keep compatibility within 500 characters and name only the environment the Skill requires.",
+      reviewOptions,
+    ));
+  }
+  return findings;
 }
 
 function parseAgentFrontmatter(text) {
@@ -1537,6 +1620,7 @@ async function reviewSkillAsset(skill, graph, options = {}) {
       },
     ));
   }
+  findings.push(...skillSpecificationFindings(skill, file, await readSkillFrontmatter(filePath)));
 
   const maxReferenceDepth = skill.explicit
     ? Number(options.maxSkillReferenceDepth ?? options["max-skill-reference-depth"] ?? options.maxReferenceDepth ?? options["max-reference-depth"] ?? 1)
