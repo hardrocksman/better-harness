@@ -38,7 +38,7 @@ explicit home is supplied.
 | Skills | `~/.claude/skills/**/SKILL.md` | `.claude/skills/**/SKILL.md` | default `skills/` plus manifest-declared Skill paths |
 | Agents | `~/.claude/agents/*.md` | `.claude/agents/*.md` | default `agents/` or manifest-declared agent paths |
 | Commands | `~/.claude/commands/*.md` | `.claude/commands/*.md` | default `commands/` or manifest-declared command paths |
-| Hooks | `~/.claude/settings.json` | `.claude/settings.json`, `.claude/settings.local.json` | `hooks/hooks.json`, manifest path, or inline manifest object |
+| Hooks | `~/.claude/settings.json`, plus frontmatter of `~/.claude/skills/**/SKILL.md` and `~/.claude/agents/*.md` | `.claude/settings.json`, `.claude/settings.local.json`, plus frontmatter of project Skills and agents | `hooks/hooks.json`, manifest path, or inline manifest object, plus frontmatter of Plugin Skills and agents |
 | MCP | top-level `.claude.json#mcpServers` | `.mcp.json` plus exact `.claude.json#projects[workspace].mcpServers` | `.mcp.json`, manifest path, or inline manifest object |
 | Plugins | `~/.claude/plugins/installed_plugins.json` | install scope/project path plus `enabledPlugins` settings | component files below the installed root |
 
@@ -57,6 +57,24 @@ evidence.
 Configured Hook types include `command`, `http`, `mcp_tool`, `prompt`, and
 `agent`. Type and registration prove configuration only. Observed execution,
 blocking, latency, or successful output requires session/audit evidence.
+
+Skills and subagents may also declare `hooks` in frontmatter, using the
+settings Hook format. Inventory keeps the declaring Markdown file as
+`evidence.path` and marks `carrier` (`skill` or `subagent`) with `carrierName`.
+These Hooks stay dormant until the declaring skill or subagent is invoked,
+are removed when the conversation is cleared or resumed, and a subagent `Stop`
+Hook fires as `SubagentStop`. Their presence proves configuration only; it
+does not prove the carrier ran in any Task Episode.
+
+Frontmatter is read without the `yaml` package, because Git-source Plugin
+installs ship no `node_modules`. Only the block-style YAML under the top-level
+`hooks` key is read: nested mappings and sequences with single-line plain or
+quoted scalars, including a sequence at its key's indentation. Flow
+collections, block scalars, anchors, aliases, tags, and entries not shaped
+`{ matcher?, hooks: [...] }` yield no Hook. A file that declares `hooks` in one
+of those forms is listed under `diagnostics.unreadableFrontmatterHooks` with a
+root-relative path and the construct the reader stopped on, so the gap is
+visible; check it before claiming a Skill or agent declares no Hook.
 
 ## Plugin Truth And Activation
 

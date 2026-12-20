@@ -100,6 +100,206 @@ export function parseFrontmatter(text) {
   return metadata;
 }
 
+// Git-source plugin installs ship no node_modules, so frontmatter hooks are read
+// without the yaml package. Claude Code hook declarations use block-style
+// mappings and sequences with single-line plain or quoted scalars, and only that
+// subset is read. Anything else stops the reader with a reason, so a file that
+// declares hooks in another form can be reported instead of silently skipped.
+const UNSUPPORTED_FRONTMATTER = Symbol("unsupported frontmatter YAML");
+
+function isMapping(value) {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function frontmatterQuoted(text, quote) {
+  let body = "";
+  for (let index = 1; index < text.length; index += 1) {
+    const char = text[index];
+    if (quote === '"' && char === "\\") {
+      body += text.slice(index, index + 2);
+      index += 1;
+    } else if (char !== quote) {
+      body += char;
+    } else if (quote === "'" && text[index + 1] === "'") {
+      body += "'";
+      index += 1;
+    } else {
+      return { body, rest: text.slice(index + 1) };
+    }
+  }
+  return undefined;
+}
+
+// YAML plain scalars cannot open with an indicator, "- ", "? ", and ": " open
+// other node kinds, and ": " or a trailing ":" would turn the token into a key.
+const FRONTMATTER_INDICATOR_START = /^[|>&*!%@`[\]{},]/u;
+const FRONTMATTER_NODE_INDICATOR = /^[-?:](?:\s|$)/u;
+const FRONTMATTER_MAPPING_INDICATOR = /:\s|:$/u;
+
+// Records where the reader stopped. A reason names the construct it met and
+// does not judge whether YAML would accept it.
+function unsupported(state, reason) {
+  state.reason = reason;
+  return UNSUPPORTED_FRONTMATTER;
+}
+
+function frontmatterScalar(text, state) {
+  const value = text.trim();
+  const quote = value[0] === '"' || value[0] === "'" ? value[0] : undefined;
+  if (quote) {
+    const quoted = frontmatterQuoted(value, quote);
+    if (!quoted) return unsupported(state, "unterminated-quote");
+    if (quoted.rest.trim() !== "" && !quoted.rest.trimStart().startsWith("#")) {
+      return unsupported(state, "text-after-quoted-scalar");
+    }
+    if (quote === "'") return quoted.body;
+    try {
+      return JSON.parse(`"${quoted.body}"`);
+    } catch {
+      return unsupported(state, "quoted-scalar-escape");
+    }
+  }
+  const comment = value.search(/(?:^|\s)#/u);
+  const plain = (comment === -1 ? value : value.slice(0, comment)).trimEnd();
+  if (plain === "") return null;
+  if (/^[|>]/u.test(plain)) return unsupported(state, "block-scalar");
+  if (/^[[{]/u.test(plain)) return unsupported(state, "flow-collection");
+  if (FRONTMATTER_INDICATOR_START.test(plain)) return unsupported(state, "anchor-tag-or-indicator");
+  if (FRONTMATTER_NODE_INDICATOR.test(plain)) return unsupported(state, "sequence-or-key-indicator");
+  if (FRONTMATTER_MAPPING_INDICATOR.test(plain)) return unsupported(state, "mapping-indicator");
+  if (/^(?:true|True|TRUE)$/u.test(plain)) return true;
+  if (/^(?:false|False|FALSE)$/u.test(plain)) return false;
+  if (/^(?:null|Null|NULL|~)$/u.test(plain)) return null;
+  if (/^[-+]?\.(?:inf|nan)$/iu.test(plain)) return unsupported(state, "special-number");
+  if (/^0x[0-9a-f]+$/iu.test(plain) || /^0o[0-7]+$/u.test(plain)) return Number(plain);
+  return /^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/u.test(plain) ? Number(plain) : plain;
+}
+
+function frontmatterEntry(text) {
+  const match = text.match(/^([^\s:#"'][^:]*?):(?:[ \t]+(.*))?$/u);
+  if (!match) return undefined;
+  const key = match[1].trimEnd();
+  // "- key" and "? key" open other node kinds, not mapping keys.
+  return FRONTMATTER_INDICATOR_START.test(key) || FRONTMATTER_NODE_INDICATOR.test(key)
+    ? undefined
+    : { key, value: match[2] ?? "" };
+}
+
+function isFrontmatterSequenceItem(line) {
+  return line.text === "-" || line.text.startsWith("- ");
+}
+
+function parseFrontmatterBlock(lines, state, indent) {
+  return isFrontmatterSequenceItem(lines[state.index])
+    ? parseFrontmatterSequence(lines, state, indent)
+    : parseFrontmatterMapping(lines, state, indent);
+}
+
+function parseFrontmatterMapping(lines, state, indent) {
+  const mapping = Object.create(null);
+  while (state.index < lines.length && lines[state.index].indent === indent) {
+    const entry = frontmatterEntry(lines[state.index].text);
+    if (!entry) return unsupported(state, "structure");
+    if (Object.hasOwn(mapping, entry.key)) return unsupported(state, "duplicate-key");
+    state.index += 1;
+    const next = lines[state.index];
+    // "key:" with at most a comment opens a nested block; an explicit null does not.
+    const opensBlock = entry.value.trim() === "" || entry.value.trimStart().startsWith("#");
+    // A sequence value may sit at its key's own indentation.
+    const nested = opensBlock && next && (next.indent > indent || (next.indent === indent && isFrontmatterSequenceItem(next)));
+    const value = nested
+      ? parseFrontmatterBlock(lines, state, next.indent)
+      : opensBlock ? null : frontmatterScalar(entry.value, state);
+    if (value === UNSUPPORTED_FRONTMATTER) return value;
+    mapping[entry.key] = value;
+  }
+  return mapping;
+}
+
+function parseFrontmatterSequence(lines, state, indent) {
+  const sequence = [];
+  while (state.index < lines.length && lines[state.index].indent === indent) {
+    const line = lines[state.index];
+    if (!isFrontmatterSequenceItem(line)) break;
+    const item = line.text.slice(1).trimStart();
+    const itemIndent = indent + line.text.length - item.length;
+    state.index += 1;
+    if (item === "") {
+      const nested = lines[state.index];
+      const value = nested && nested.indent > indent ? parseFrontmatterBlock(lines, state, nested.indent) : null;
+      if (value === UNSUPPORTED_FRONTMATTER) return value;
+      sequence.push(value);
+    } else if (frontmatterEntry(item)) {
+      // "- key: value" opens a mapping whose remaining keys align after the dash.
+      const nested = { index: 0 };
+      const mapping = parseFrontmatterMapping(
+        [{ indent: itemIndent, text: item }, ...lines.slice(state.index)],
+        nested,
+        itemIndent,
+      );
+      state.index += Math.max(nested.index - 1, 0);
+      if (mapping === UNSUPPORTED_FRONTMATTER) return unsupported(state, nested.reason);
+      sequence.push(mapping);
+    } else {
+      const scalar = frontmatterScalar(item, state);
+      if (scalar === UNSUPPORTED_FRONTMATTER) return scalar;
+      sequence.push(scalar);
+    }
+  }
+  return sequence;
+}
+
+function frontmatterLines(frontmatter) {
+  const lines = [];
+  for (const raw of frontmatter.split(/\r?\n/u)) {
+    const content = raw.replace(/\s+$/u, "");
+    if (content.trim() === "" || /^[ \t]*#/u.test(content)) continue;
+    const indent = content.match(/^[ \t]*/u)[0].length;
+    lines.push({ indent, text: content.slice(indent) });
+  }
+  return lines;
+}
+
+// Reports what a file's frontmatter declares: "none" when it declares no hooks,
+// "readable" with the hooks mapping, or "unreadable" with the reason the reader
+// stopped. A caller that finds "unreadable" knows hooks exist but are missing.
+export function inspectFrontmatterHooks(text) {
+  const none = { status: "none", hooks: undefined, reason: undefined };
+  const unreadable = (reason) => ({ status: "unreadable", hooks: undefined, reason });
+  const frontmatter = text
+    .replace(/^\uFEFF/u, "")
+    .match(/^---\r?\n([\s\S]*?)\r?\n---/u);
+  if (!frontmatter) return none;
+  const lines = frontmatterLines(frontmatter[1]);
+  // Only the block under the top-level hooks key is read, so sibling keys can use
+  // any YAML style.
+  const declared = lines.filter((line) => line.indent === 0 && /^hooks:(?:[ \t]|$)/u.test(line.text));
+  if (declared.length === 0) {
+    const quotedKey = lines.some((line) => line.indent === 0 && /^["']hooks["']:(?:[ \t]|$)/u.test(line.text));
+    return quotedKey ? unreadable("quoted-key") : none;
+  }
+  const state = { index: 0 };
+  if (declared.length > 1) return unreadable("duplicate-key");
+  const inline = frontmatterScalar(declared[0].text.slice("hooks:".length), state);
+  if (inline === UNSUPPORTED_FRONTMATTER) return unreadable(state.reason);
+  if (inline !== null) return unreadable("not-a-mapping");
+  const block = [];
+  for (let index = lines.indexOf(declared[0]) + 1; index < lines.length && lines[index].indent > 0; index += 1) {
+    block.push(lines[index]);
+  }
+  // "hooks:" with nothing under it registers no hook.
+  if (block.length === 0) return none;
+  const hooks = parseFrontmatterBlock(block, state, block[0].indent);
+  if (hooks === UNSUPPORTED_FRONTMATTER) return unreadable(state.reason);
+  if (state.index !== block.length) return unreadable("indentation");
+  return isMapping(hooks) ? { status: "readable", hooks, reason: undefined } : unreadable("not-a-mapping");
+}
+
+export function parseFrontmatterHooks(text) {
+  const inspected = inspectFrontmatterHooks(text);
+  return inspected.status === "readable" ? inspected.hooks : undefined;
+}
+
 export async function readMarkdownName(filePath, fallback, options = {}) {
   const text = await readText(filePath);
   const metadata = parseFrontmatter(text);

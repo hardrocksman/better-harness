@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cp, mkdir, mkdtemp, rm } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,22 +8,29 @@ import { test } from "vitest";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
+// Stages the scripts tree the way a marketplace Git source ships it: no
+// node_modules beside it.
+async function stageSourcePlugin(root) {
+  const plugin = path.join(root, "plugin");
+  const workspace = path.join(root, "workspace");
+  const hostHome = path.join(root, "host-home");
+  await mkdir(workspace);
+  await mkdir(hostHome);
+  await cp(path.join(repoRoot, "scripts"), path.join(plugin, "scripts"), { recursive: true });
+  await cp(path.join(repoRoot, "package.json"), path.join(plugin, "package.json"));
+  const run = (args) => spawnSync(process.execPath, [path.join(plugin, "scripts", "better-harness.mjs"), ...args], {
+    cwd: workspace,
+    encoding: "utf8",
+    env: { ...process.env, HOME: hostHome, USERPROFILE: hostHome },
+    timeout: 30_000,
+  });
+  return { workspace, hostHome, run };
+}
+
 test("a Git source plugin isolates missing DSH dependencies from Codex routes", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "better-harness-source-plugin-"));
   try {
-    const plugin = path.join(root, "plugin");
-    const workspace = path.join(root, "workspace");
-    const hostHome = path.join(root, "host-home");
-    await mkdir(workspace);
-    await mkdir(hostHome);
-    await cp(path.join(repoRoot, "scripts"), path.join(plugin, "scripts"), { recursive: true });
-    await cp(path.join(repoRoot, "package.json"), path.join(plugin, "package.json"));
-    const run = (args) => spawnSync(process.execPath, [path.join(plugin, "scripts", "better-harness.mjs"), ...args], {
-      cwd: workspace,
-      encoding: "utf8",
-      env: { ...process.env, HOME: hostHome, USERPROFILE: hostHome },
-      timeout: 30_000,
-    });
+    const { workspace, hostHome, run } = await stageSourcePlugin(root);
 
     const help = run(["--help"]);
     assert.equal(help.status, 0, help.stderr);
@@ -36,6 +43,37 @@ test("a Git source plugin isolates missing DSH dependencies from Codex routes", 
     assert.notEqual(dsh.status, 0);
     assert.match(dsh.stderr, /DSH configured-assets inventory requires the yaml runtime dependency/u);
     assert.match(dsh.stderr, /npm ci/u);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("a Git source plugin reads Claude frontmatter hooks without npm dependencies", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "better-harness-source-plugin-"));
+  try {
+    const { workspace, hostHome, run } = await stageSourcePlugin(root);
+    const skill = path.join(workspace, ".claude", "skills", "deploy", "SKILL.md");
+    await mkdir(path.dirname(skill), { recursive: true });
+    await writeFile(skill, [
+      "---",
+      "name: deploy",
+      "description: Deploy the project.",
+      "hooks:",
+      "  PreToolUse:",
+      "    - matcher: Bash",
+      "      hooks:",
+      "        - type: command",
+      "          command: node $CLAUDE_PROJECT_DIR/hooks/guard.mjs",
+      "---",
+      "",
+    ].join("\n"));
+
+    const claude = run(["agent-customize", "inventory", "--provider", "claude", "--workspace", workspace,
+      "--claude-home", hostHome]);
+    assert.equal(claude.status, 0, claude.stderr);
+    const hooks = JSON.parse(claude.stdout).manage.hooks;
+    assert.deepEqual(hooks.map((hook) => `${hook.carrier}:${hook.carrierName}:${hook.step}`), ["skill:deploy:PreToolUse"]);
+    assert.equal(hooks[0].evidence.path, skill);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

@@ -1757,6 +1757,265 @@ test("Claude inventory preserves local scope and marks explicit foreign local re
   }
 });
 
+async function makeClaudeFrontmatterHookFixture() {
+  const root = await mkdtemp(path.join(os.tmpdir(), "better-harness-agent-customize-claude-frontmatter-"));
+  const claudeHome = path.join(root, ".claude");
+  const claudeStatePath = path.join(root, ".claude.json");
+  const workspace = path.join(root, "workspace", "better-harness");
+  const pluginId = "delivery@fixture-marketplace";
+  const pluginRoot = path.join(claudeHome, "plugins", "cache", "fixture-marketplace", "delivery", "1.0.0");
+
+  await writeText(
+    path.join(claudeHome, "skills", "secure-operations", "SKILL.md"),
+    [
+      "---",
+      "name: secure-operations",
+      "description: Perform operations with security checks.",
+      "hooks:",
+      "  PreToolUse:",
+      "    - matcher: Bash",
+      "      hooks:",
+      "        - type: command",
+      '          command: "\\"${CLAUDE_PROJECT_DIR}/scripts/security-check.sh\\" --token fixture-skill-hook-secret"',
+      "          timeout: 10",
+      "  SessionStart:",
+      "    - hooks:",
+      "        - type: command",
+      "          command: node $CLAUDE_PROJECT_DIR/scripts/setup.mjs",
+      "---",
+      "# Secure Operations",
+      "",
+    ].join("\n"),
+  );
+  await writeText(
+    path.join(claudeHome, "agents", "reviewer.md"),
+    [
+      "---",
+      "name: reviewer",
+      "description: Review code.",
+      "tools: Read",
+      "hooks:",
+      "  Stop:",
+      "    - hooks:",
+      "        - type: command",
+      "          command: node $CLAUDE_PROJECT_DIR/hooks/reviewer-stop.mjs",
+      "          async: true",
+      "---",
+      "You are a reviewer.",
+      "",
+    ].join("\n"),
+  );
+  await writeText(
+    path.join(claudeHome, "skills", "crlf-skill", "SKILL.md"),
+    [
+      "---",
+      "name: crlf-skill",
+      "description: CRLF frontmatter.",
+      "hooks:",
+      "  Stop:",
+      "    - hooks:",
+      "        - type: command",
+      "          command: node hooks/stop.mjs",
+      "---",
+      "# CRLF",
+      "",
+    ].join("\r\n"),
+  );
+  await writeText(path.join(claudeHome, "skills", "plain", "SKILL.md"), "---\nname: plain\ndescription: No hooks here.\n---\n");
+  await writeText(
+    path.join(claudeHome, "skills", "not-a-map", "SKILL.md"),
+    "---\nname: not-a-map\ndescription: hooks is not a mapping.\nhooks: true\n---\n",
+  );
+  await writeText(
+    path.join(claudeHome, "skills", "broken", "SKILL.md"),
+    "---\nname: broken\ndescription: Unparsable hooks.\nhooks:\n  PreToolUse: [unclosed\n---\n",
+  );
+  // Parses, but no entry has the shape Claude Code registers as a Hook.
+  await writeText(
+    path.join(claudeHome, "skills", "odd-shape", "SKILL.md"),
+    "---\nname: odd-shape\ndescription: Hook entries of another shape.\nhooks:\n  Stop:\n    - just a string\n    - hooks:\n        - command\n  PreToolUse: not-a-list\n---\n",
+  );
+
+  await writeText(
+    path.join(workspace, ".claude", "skills", "deploy", "SKILL.md"),
+    [
+      "---",
+      "name: deploy",
+      "description: Deploy the project.",
+      "hooks:",
+      "  PreToolUse:",
+      "    - matcher: Write",
+      "      hooks:",
+      "        - type: command",
+      "          command: node $CLAUDE_PROJECT_DIR/hooks/deploy-guard.mjs",
+      "---",
+      "",
+    ].join("\n"),
+  );
+  await writeText(
+    path.join(workspace, ".claude", "agents", "qa.md"),
+    "---\nname: qa\ndescription: Run QA.\nhooks:\n  Stop:\n    - hooks:\n        - type: command\n          command: node hooks/qa-stop.mjs\n---\n",
+  );
+
+  await writeJson(path.join(pluginRoot, ".claude-plugin", "plugin.json"), {
+    name: "delivery",
+    displayName: "Delivery",
+    version: "1.0.0",
+    hooks: {
+      PostToolUse: [{ hooks: [{ type: "command", command: "node $CLAUDE_PLUGIN_ROOT/hooks/plugin-audit.mjs" }] }],
+    },
+  });
+  await writeText(
+    path.join(pluginRoot, "skills", "release", "SKILL.md"),
+    [
+      "---",
+      "name: release",
+      "description: Run a release.",
+      "hooks:",
+      "  PreToolUse:",
+      "    - matcher: Bash",
+      "      hooks:",
+      "        - type: command",
+      "          command: node $CLAUDE_PLUGIN_ROOT/hooks/release-check.mjs --token fixture-plugin-skill-secret",
+      "---",
+      "",
+    ].join("\n"),
+  );
+  await writeText(path.join(pluginRoot, "hooks", "plugin-audit.mjs"), "process.exit(0);\n");
+  await writeText(path.join(pluginRoot, "hooks", "release-check.mjs"), "process.exit(0);\n");
+  // Hooks written in flow style are unreadable to the inventory and get reported.
+  await writeText(
+    path.join(pluginRoot, "skills", "flow-release", "SKILL.md"),
+    "---\nname: flow-release\ndescription: Hooks in flow style.\nhooks: {PreToolUse: [{hooks: [{type: command, command: node hooks/guard.mjs}]}]}\n---\n",
+  );
+
+  await writeText(path.join(workspace, "scripts", "security-check.sh"), "#!/bin/sh\nexit 0\n");
+  await writeText(path.join(workspace, "scripts", "setup.mjs"), "process.exit(0);\n");
+  await writeText(path.join(workspace, "hooks", "reviewer-stop.mjs"), "process.exit(0);\n");
+  await writeText(path.join(workspace, "hooks", "deploy-guard.mjs"), "process.exit(0);\n");
+  await writeJson(path.join(workspace, ".claude", "settings.json"), { enabledPlugins: { [pluginId]: true } });
+  await writeJson(claudeStatePath, { projects: {} });
+
+  return { root, claudeHome, claudeStatePath, workspace, pluginId, pluginRoot };
+}
+
+test("Claude inventory includes hooks declared in skill and subagent frontmatter", async () => {
+  const fixture = await makeClaudeFrontmatterHookFixture();
+  const options = {
+    provider: "claude",
+    claudeHome: fixture.claudeHome,
+    claudeStatePath: fixture.claudeStatePath,
+    claudeInstalledPluginRecords: [{
+      id: fixture.pluginId,
+      installPath: fixture.pluginRoot,
+      scope: "project",
+      projectPath: fixture.workspace,
+    }],
+    workspace: fixture.workspace,
+  };
+
+  try {
+    const inventory = await collectAgentCustomizeInventory({ ...options, includeUserHome: true });
+    const carried = inventory.manage.hooks.filter((hook) => hook.carrier);
+    const carriedNames = [...new Set(carried.map((hook) => hook.carrierName))].sort();
+
+    // Plain, non-mapping, unparsable, and other-shaped frontmatter contribute
+    // nothing; CRLF frontmatter parses.
+    assert.deepEqual(carriedNames, ["crlf-skill", "deploy", "qa", "release", "reviewer", "secure-operations"]);
+
+    const guard = carried.find((hook) => hook.carrierName === "secure-operations" && hook.step === "PreToolUse");
+    assert.equal(guard.carrier, "skill");
+    assert.equal(guard.scope, "user");
+    assert.equal(guard.matcher, "Bash");
+    assert.equal(guard.handlerType, "command");
+    assert.equal(guard.command, undefined);
+    assert.doesNotMatch(guard.commandDisplay, /fixture-skill-hook-secret/u);
+    assert.equal(guard.timeoutMs, 10_000);
+    assert.equal(guard.evidence.path, path.join(fixture.claudeHome, "skills", "secure-operations", "SKILL.md"));
+    assert.equal(guard.scriptPath, path.join(fixture.workspace, "scripts", "security-check.sh"));
+
+    const reviewerStop = carried.find((hook) => hook.carrier === "subagent");
+    assert.equal(reviewerStop.carrierName, "reviewer");
+    assert.equal(reviewerStop.step, "Stop");
+    assert.equal(reviewerStop.async, true);
+    assert.equal(reviewerStop.evidence.path, path.join(fixture.claudeHome, "agents", "reviewer.md"));
+
+    assert.deepEqual(
+      carried.filter((hook) => hook.scope === "project").map((hook) => `${hook.carrier}:${hook.carrierName}:${hook.step}`).sort(),
+      ["skill:deploy:PreToolUse", "subagent:qa:Stop"],
+    );
+
+    const pluginHooks = inventory.plugins[0].hooks;
+    assert.deepEqual(
+      pluginHooks.map((hook) => `${hook.carrier ?? "manifest"}:${hook.step}`).sort(),
+      ["manifest:PostToolUse", "skill:PreToolUse"],
+    );
+    const release = pluginHooks.find((hook) => hook.carrier === "skill");
+    assert.equal(release.carrierName, "release");
+    assert.equal(release.command, undefined);
+    assert.doesNotMatch(release.commandDisplay, /fixture-plugin-skill-secret/u);
+    assert.equal(release.scriptPath, path.join(fixture.pluginRoot, "hooks", "release-check.mjs"));
+
+    const reloaded = JSON.parse(JSON.stringify(inventory));
+    assert.equal(reloaded.manage.hooks.filter((hook) => hook.carrier === "skill").length, 5);
+
+    // A declaration the inventory cannot read is counted and named, not dropped.
+    assert.deepEqual(
+      inventory.diagnostics.unreadableFrontmatterHooks
+        .map((entry) => [entry.carrier, entry.name, entry.reason, entry.path, entry.plugin])
+        .sort(),
+      [
+        ["skill", "broken", "flow-collection", "skills/broken/SKILL.md", undefined],
+        ["skill", "flow-release", "flow-collection", "skills/flow-release/SKILL.md", fixture.pluginId],
+        ["skill", "not-a-map", "not-a-mapping", "skills/not-a-map/SKILL.md", undefined],
+        ["skill", "odd-shape", "no-registrable-entry", "skills/odd-shape/SKILL.md", undefined],
+      ],
+    );
+    assert.equal(inventory.diagnostics.unreadableFrontmatterHookCount, 4);
+    assert.equal(inventory.diagnostics.unreadableFrontmatterHooksTruncated, false);
+
+    const projectOnly = await collectAgentCustomizeInventory({ ...options, includeUserHome: false });
+    assert.equal(projectOnly.manage.hooks.some((hook) => hook.scope === "user"), false);
+    assert.deepEqual(
+      projectOnly.manage.hooks.filter((hook) => hook.carrier).map((hook) => hook.carrierName).sort(),
+      ["deploy", "qa"],
+    );
+    assert.equal(projectOnly.diagnostics.unreadableFrontmatterHookCount, 0);
+  } finally {
+    await rm(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test("Claude inventory bounds unreadable frontmatter hook diagnostics without leaking content", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "better-harness-agent-customize-claude-unreadable-"));
+  const claudeHome = path.join(root, ".claude");
+  const claudeStatePath = path.join(root, ".claude.json");
+  const workspace = path.join(root, "workspace");
+
+  try {
+    await mkdir(workspace, { recursive: true });
+    for (let index = 1; index <= 23; index += 1) {
+      await writeText(
+        path.join(claudeHome, "skills", `broken-${index}`, "SKILL.md"),
+        "---\nname: broken\ndescription: Flow-style hooks.\nhooks: {Stop: [{hooks: [{type: command, command: node x.mjs --token fixture-diagnostic-secret}]}]}\n---\n",
+      );
+    }
+    await writeJson(claudeStatePath, { projects: {} });
+
+    const { diagnostics } = await collectAgentCustomizeInventory({ provider: "claude", claudeHome, claudeStatePath, workspace });
+
+    assert.equal(diagnostics.unreadableFrontmatterHookCount, 23);
+    assert.equal(diagnostics.unreadableFrontmatterHooks.length, 20);
+    assert.equal(diagnostics.unreadableFrontmatterHooksTruncated, true);
+    assert.ok(diagnostics.unreadableFrontmatterHooks.every((entry) => entry.path.startsWith("skills/broken-") && entry.reason === "flow-collection"));
+    const serialized = JSON.stringify(diagnostics.unreadableFrontmatterHooks);
+    assert.doesNotMatch(serialized, /fixture-diagnostic-secret/u, "a Hook command never reaches diagnostics");
+    assert.equal(serialized.includes(root), false, "unreadable entries are root-relative, never absolute");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("collectKimiCustomizeInventory collects scoped skills, rules, and MCPs with includeUserHome control", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "better-harness-agent-customize-kimi-"));
   const kimiHome = path.join(root, ".kimi-code");

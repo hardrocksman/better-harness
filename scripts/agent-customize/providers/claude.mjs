@@ -16,6 +16,7 @@ import {
   collectSkillFiles,
   evidence,
   normalizePluginDisplayName,
+  inspectFrontmatterHooks,
   pathInsideRoot,
   pluginMetadataEvidencePath,
   pluginPathValues,
@@ -29,6 +30,7 @@ import {
 } from "../core/items.mjs";
 
 const CLAUDE_PLUGIN_MANIFEST = [".claude-plugin", "plugin.json"];
+const UNREADABLE_FRONTMATTER_HOOK_LIMIT = 20;
 const CLAUDE_HOOK_OPTIONS = Object.freeze({
   timeoutUnit: "seconds",
   projectDirVariables: ["CLAUDE_PROJECT_DIR"],
@@ -138,6 +140,62 @@ async function collectClaudeHooks(files, scope, sourceLabel, rootForEvidence, op
   return items.sort(sortByName);
 }
 
+// Claude Code also registers hooks declared in SKILL.md and subagent
+// frontmatter. They stay dormant until the declaring skill or subagent is
+// invoked, so the inventory keeps the declaring Markdown file as evidence and
+// marks the carrier.
+// See https://code.claude.com/docs/en/hooks#hooks-in-skills-and-agents
+//
+// The reader parses the block-style YAML subset that hook declarations use. A
+// file that declares hooks in another form contributes no Hook; it is reported
+// under diagnostics instead of disappearing without a trace.
+//
+// Claude Code registers an event as a list of { matcher?, hooks: [...] } entries.
+// Anything else in that position is not a registrable Hook, so it is skipped
+// instead of being reported as an unknown handler.
+function frontmatterHookConfig(declared) {
+  const events = Object.create(null);
+  for (const [event, entries] of Object.entries(declared)) {
+    for (const record of Array.isArray(entries) ? entries : [entries]) {
+      if (!record || typeof record !== "object" || Array.isArray(record) || !Array.isArray(record.hooks)) continue;
+      const hooks = record.hooks.filter((hook) => hook && typeof hook === "object" && !Array.isArray(hook));
+      if (hooks.length === 0) continue;
+      (events[event] ??= []).push({ ...record, hooks });
+    }
+  }
+  return { hooks: events };
+}
+
+async function collectFrontmatterHooks(carriers, rootForEvidence, options) {
+  const hooks = [];
+  const unreadable = [];
+  for (const carrier of carriers) {
+    const inspected = inspectFrontmatterHooks(await readText(carrier.filePath, 256_000));
+    if (inspected.status === "none") continue;
+    const report = {
+      // Root-relative, so neither a home nor a plugin cache path leaves the inventory.
+      path: evidence(carrier.filePath, rootForEvidence).relativePath.split(path.sep).join("/"),
+      carrier: carrier.kind,
+      name: carrier.name,
+    };
+    if (inspected.status === "unreadable") {
+      unreadable.push({ ...report, reason: inspected.reason });
+      continue;
+    }
+    const config = frontmatterHookConfig(inspected.hooks);
+    if (Object.keys(config.hooks).length === 0) {
+      unreadable.push({ ...report, reason: "no-registrable-entry" });
+      continue;
+    }
+    hooks.push(...collectHooksFromConfig(
+      config,
+      { filePath: carrier.filePath, scope: carrier.scope, sourceLabel: carrier.sourceLabel, rootForEvidence },
+      options,
+    ).map((hook) => ({ ...hook, carrier: carrier.kind, carrierName: carrier.name })));
+  }
+  return { hooks, unreadable };
+}
+
 async function collectUserRules(claudeHome) {
   return [
     ...await collectMarkdownFileRuleItem(
@@ -215,15 +273,24 @@ function projectState(state, workspace) {
 }
 
 async function collectClaudeUserPrimitives(claudeHome, statePath, state, workspace) {
+  const skills = await collectSkillFiles(path.join(claudeHome, "skills"), "user", "User", claudeHome);
+  const subagents = await collectMarkdownItems(path.join(claudeHome, "agents"), "subagent", "user", "User", claudeHome);
+  const hookOptions = { projectDirRoot: workspace, scriptRoots: [workspace, claudeHome] };
+  const frontmatterHooks = await collectFrontmatterHooks(
+    [...skills, ...subagents],
+    claudeHome,
+    { ...CLAUDE_HOOK_OPTIONS, ...hookOptions },
+  );
   return {
-    skills: await collectSkillFiles(path.join(claudeHome, "skills"), "user", "User", claudeHome),
-    subagents: await collectMarkdownItems(path.join(claudeHome, "agents"), "subagent", "user", "User", claudeHome),
+    skills,
+    subagents,
     rules: await collectUserRules(claudeHome),
     commands: await collectMarkdownItems(path.join(claudeHome, "commands"), "command", "user", "User", claudeHome),
-    hooks: await collectClaudeHooks([path.join(claudeHome, "settings.json")], "user", "User", claudeHome, {
-      projectDirRoot: workspace,
-      scriptRoots: [workspace, claudeHome],
-    }),
+    hooks: [
+      ...await collectClaudeHooks([path.join(claudeHome, "settings.json")], "user", "User", claudeHome, hookOptions),
+      ...frontmatterHooks.hooks,
+    ],
+    unreadableFrontmatterHooks: frontmatterHooks.unreadable,
     mcps: await collectStateMcp(state, (value) => value?.mcpServers, statePath, "user", "User", claudeHome),
   };
 }
@@ -247,18 +314,30 @@ async function collectClaudeWorkspacePrimitives(
       )
     : [];
   const projectMcps = await collectMcpFromConfig(path.join(workspace, ".mcp.json"), "project", sourceLabel, workspace);
+  const skills = await collectSkillFiles(path.join(claudeRoot, "skills"), "project", sourceLabel, workspace);
+  const subagents = await collectMarkdownItems(path.join(claudeRoot, "agents"), "subagent", "project", sourceLabel, workspace);
+  const hookOptions = { projectDirRoot: workspace, scriptRoots: [workspace] };
+  const frontmatterHooks = await collectFrontmatterHooks(
+    [...skills, ...subagents],
+    workspace,
+    { ...CLAUDE_HOOK_OPTIONS, ...hookOptions },
+  );
   return {
-    skills: await collectSkillFiles(path.join(claudeRoot, "skills"), "project", sourceLabel, workspace),
-    subagents: await collectMarkdownItems(path.join(claudeRoot, "agents"), "subagent", "project", sourceLabel, workspace),
+    skills,
+    subagents,
     rules: await collectProjectRules(workspace, sourceLabel, claudeRoot),
     commands: await collectMarkdownItems(path.join(claudeRoot, "commands"), "command", "project", sourceLabel, workspace),
-    hooks: await collectClaudeHooks(
-      [path.join(claudeRoot, "settings.json"), path.join(claudeRoot, "settings.local.json")],
-      "project",
-      sourceLabel,
-      workspace,
-      { projectDirRoot: workspace, scriptRoots: [workspace] },
-    ),
+    hooks: [
+      ...await collectClaudeHooks(
+        [path.join(claudeRoot, "settings.json"), path.join(claudeRoot, "settings.local.json")],
+        "project",
+        sourceLabel,
+        workspace,
+        hookOptions,
+      ),
+      ...frontmatterHooks.hooks,
+    ],
+    unreadableFrontmatterHooks: frontmatterHooks.unreadable,
     mcps: sanitizeMcpItems([...projectMcps, ...stateMcps]).sort(sortByName),
   };
 }
@@ -340,14 +419,18 @@ async function readClaudeInstalledPluginState(claudeHome, options = {}) {
   };
 }
 
-async function collectClaudePluginHooks(pluginRoot, manifest, manifestPath, sourceLabel, workspace) {
-  const hookOptions = {
+function claudePluginHookOptions(pluginRoot, workspace) {
+  return {
     ...CLAUDE_HOOK_OPTIONS,
     projectDirVariables: ["CLAUDE_PROJECT_DIR", "CLAUDE_PLUGIN_ROOT"],
     projectDirRoot: pluginRoot,
     projectDirVariableRoots: { CLAUDE_PROJECT_DIR: workspace, CLAUDE_PLUGIN_ROOT: pluginRoot },
     scriptRoots: [workspace, pluginRoot],
   };
+}
+
+async function collectClaudePluginHooks(pluginRoot, manifest, manifestPath, sourceLabel, workspace) {
+  const hookOptions = claudePluginHookOptions(pluginRoot, workspace);
   const declared = manifest?.hooks;
   if (declared && typeof declared === "object" && !Array.isArray(declared)) {
     return collectHooksFromConfig(
@@ -435,7 +518,16 @@ async function collectClaudePlugin(record, settings, workspace) {
   plugin.commands = await collectMarkdownFromRoots(commandRoots, "command", "plugin", displayName, pluginRoot);
   plugin.subagents = await collectMarkdownFromRoots(agentRoots, "subagent", "plugin", displayName, pluginRoot);
   plugin.rules = [];
-  plugin.hooks = await collectClaudePluginHooks(pluginRoot, manifest, manifestPath, displayName, workspace);
+  const frontmatterHooks = await collectFrontmatterHooks(
+    [...plugin.skills, ...plugin.subagents],
+    pluginRoot,
+    claudePluginHookOptions(pluginRoot, workspace),
+  );
+  plugin.hooks = [
+    ...await collectClaudePluginHooks(pluginRoot, manifest, manifestPath, displayName, workspace),
+    ...frontmatterHooks.hooks,
+  ];
+  plugin.unreadableFrontmatterHooks = frontmatterHooks.unreadable;
   plugin.mcpServers = await collectClaudePluginMcps(pluginRoot, manifest, manifestPath, displayName);
   return plugin;
 }
@@ -459,6 +551,22 @@ async function annotateWorkspacePluginRecords(records, workspace) {
     annotated.push({ ...record, workspaceScoped });
   }
   return annotated;
+}
+
+// A declared-but-unreadable frontmatter hooks block is a blind spot, so every one
+// is counted and the first few are listed.
+function unreadableFrontmatterHookDiagnostics(user, project, plugins) {
+  const entries = [
+    ...(user.unreadableFrontmatterHooks ?? []),
+    ...(project.unreadableFrontmatterHooks ?? []),
+    ...plugins.flatMap((plugin) =>
+      (plugin.unreadableFrontmatterHooks ?? []).map((entry) => ({ ...entry, plugin: plugin.claudePluginId }))),
+  ];
+  return {
+    unreadableFrontmatterHookCount: entries.length,
+    unreadableFrontmatterHooks: entries.slice(0, UNREADABLE_FRONTMATTER_HOOK_LIMIT),
+    unreadableFrontmatterHooksTruncated: entries.length > UNREADABLE_FRONTMATTER_HOOK_LIMIT,
+  };
 }
 
 export async function collectClaudeCustomizeInventory(options = {}) {
@@ -521,6 +629,7 @@ export async function collectClaudeCustomizeInventory(options = {}) {
       marketplaceCatalogsAreNotInstallEvidence: true,
       runtimeMcpProbeExecuted: false,
       designatedClaudeHomeWorkspace: workspaceIsClaudeHome,
+      ...unreadableFrontmatterHookDiagnostics(user, project, plugins),
     },
     unsupported: [
       "enterprise managed settings",
